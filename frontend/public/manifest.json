@@ -1,0 +1,16 @@
+{
+  "short_name": "মাটির ব্যাংক",
+  "name": "মাটির ব্যাংক মনোহরদী",
+  "icons": [
+    {
+      "src": "favicon.svg",
+      "type": "image/svg+xml",
+      "sizes": "any"
+    }
+  ],
+  "start_url": ".",
+  "background_color": "#f8fafc",
+  "theme_color": "#e17024",
+  "display": "standalone",
+  "orientation": "portrait"
+}

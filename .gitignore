@@ -1,0 +1,53 @@
+# ============================================
+# SENSITIVE / SECRET FILES — Never commit!
+# ============================================
+Gemini API info.txt
+GeminiAPIinfo.txt
+backend/.env
+frontend/.env
+frontend/.env.local
+*.env
+*.env.*
+!*.env.example
+
+# ============================================
+# Node.js
+# ============================================
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+.pnpm-store/
+package-lock.json.bak
+
+# ============================================
+# Backend
+# ============================================
+backend/uploads/*
+!backend/uploads/.gitkeep
+backend/node_modules/
+
+# ============================================
+# Frontend — Vite / React Build
+# ============================================
+frontend/node_modules/
+frontend/dist/
+frontend/dist-ssr/
+frontend/.vite/
+
+# ============================================
+# Logs
+# ============================================
+logs/
+*.log
+
+# ============================================
+# OS / Editor files
+# ============================================
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+*.swo
