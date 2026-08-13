@@ -193,9 +193,9 @@ export const aiAPI = {
     method: 'POST',
     body: formData,
   }),
-  chat: (message, conversationHistory) => request('/ai/chat', {
+  chat: (message, conversationHistory, lang = 'bn') => request('/ai/chat', {
     method: 'POST',
-    body: JSON.stringify({ message, conversationHistory }),
+    body: JSON.stringify({ message, conversationHistory, lang }),
   }),
 };
 

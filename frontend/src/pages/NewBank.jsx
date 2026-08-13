@@ -2,11 +2,13 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { bankAPI, userAPI, aiAPI } from '../services/api.js';
 import { useAuth } from '../context/AuthContext.jsx';
+import { useTranslation } from 'react-i18next';
 import { ArrowLeft, Save, Sparkles, Upload, AlertCircle, Loader2, History } from 'lucide-react';
 
 export default function NewBank() {
   const navigate = useNavigate();
   const { user } = useAuth();
+  const { t, i18n } = useTranslation();
 
   const [loadingLeaders, setLoadingLeaders] = useState(false);
   const [teamLeaders, setTeamLeaders] = useState([]);
@@ -54,7 +56,6 @@ export default function NewBank() {
         try {
           const results = await bankAPI.searchDonor(query);
           setPriorBanks(results || []);
-          // Auto fill name/email/phone if found in past records and current input is partial
           if (results && results.length > 0) {
             const first = results[0];
             if (!ownerName) setOwnerName(first.ownerName);
@@ -94,7 +95,7 @@ export default function NewBank() {
         setAssignedDate(response.date);
       }
     } catch (err) {
-      setError('AI ফরমের তথ্য পার্স করতে ব্যর্থ হয়েছে। অনুগ্রহ করে ম্যানুয়ালি লিখুন।');
+      setError(i18n.language === 'bn' ? 'AI ফরমের তথ্য পার্স করতে ব্যর্থ হয়েছে। অনুগ্রহ করে ম্যানুয়ালি লিখুন।' : 'AI doc parsing failed. Please write manually.');
     } finally {
       setAiLoading(false);
     }
@@ -106,7 +107,7 @@ export default function NewBank() {
     setError('');
 
     if (!bankCode.trim()) {
-      setError('ইউনিক ব্যাংক কোড প্রদান করা আবশ্যক।');
+      setError(i18n.language === 'bn' ? 'ইউনিক ব্যাংক কোড প্রদান করা আবশ্যক।' : 'Bank Code is required.');
       setSaving(false);
       return;
     }
@@ -121,7 +122,7 @@ export default function NewBank() {
 
     if (user.role === 'team_leader_head') {
       if (!managedByTeamLeader) {
-        setError('টিম লিডার অ্যাসাইন করা বাধ্যতামূলক।');
+        setError(i18n.language === 'bn' ? 'টিম লিডার অ্যাসাইন করা বাধ্যতামূলক।' : 'Team Leader selection is mandatory.');
         setSaving(false);
         return;
       }
@@ -135,32 +136,34 @@ export default function NewBank() {
       else if (user.role === 'team_leader') navigate('/dashboard/leader');
       else navigate('/dashboard/donor');
     } catch (err) {
-      setError(err.message || 'ব্যাংক বিতরণ রেকর্ড সংরক্ষণ করা সম্ভব হয়নি।');
+      setError(err.message || t('common.error'));
     } finally {
       setSaving(false);
     }
   };
 
   return (
-    <div className="max-w-4xl mx-auto space-y-6 text-left">
+    <div className="max-w-4xl mx-auto space-y-6 text-left pb-12">
       <button
         onClick={() => navigate(-1)}
-        className="flex items-center gap-1.5 text-xs text-slate-500 hover:text-slate-800 transition"
+        className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 transition"
       >
-        <ArrowLeft className="w-4 h-4" /> ফিরে যান
+        <ArrowLeft className="w-4 h-4" /> {i18n.language === 'bn' ? 'ফিরে যান' : 'Go Back'}
       </button>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
         
         {/* Left Form: (7 cols) */}
-        <div className="lg:col-span-7 bg-white rounded-2xl p-6 sm:p-8 border border-slate-100 shadow-sm space-y-6">
+        <div className="lg:col-span-7 bg-white dark:bg-slate-900 rounded-2xl p-6 sm:p-8 border border-slate-100 dark:border-slate-800 shadow-sm space-y-6">
           <div>
-            <h2 className="text-xl font-bold text-slate-800">নতুন মাটির ব্যাংক বিতরণ এন্ট্রি</h2>
-            <p className="text-xs text-slate-400 mt-0.5">নতুন ব্যাংক প্রদানের সময় ইউনিক ব্যাংক কোড ও দাতার তথ্য নিবদ্ধন করুন</p>
+            <h2 className="text-xl font-bold text-slate-800 dark:text-slate-100">{t('newBank.title')}</h2>
+            <p className="text-xs text-slate-400 dark:text-slate-500 mt-0.5">
+              {i18n.language === 'bn' ? 'নতুন ব্যাংক প্রদানের সময় ইউনিক ব্যাংক কোড ও দাতার তথ্য নিবদ্ধন করুন' : 'Enter unique Bank Code and donor information.'}
+            </p>
           </div>
 
           {error && (
-            <div className="p-3.5 bg-rose-50 border-l-4 border-rose-500 text-rose-800 rounded-lg text-sm flex items-start gap-2.5">
+            <div className="p-3.5 bg-rose-50 dark:bg-rose-950/40 border-l-4 border-rose-500 text-rose-800 dark:text-rose-300 rounded-lg text-sm flex items-start gap-2.5">
               <AlertCircle className="w-4 h-4 mt-0.5 flex-shrink-0" />
               <span>{error}</span>
             </div>
@@ -168,16 +171,15 @@ export default function NewBank() {
 
           {/* Repeat donor prior history notification banner */}
           {priorBanks.length > 0 && (
-            <div className="p-4 bg-amber-50 border border-amber-200 rounded-xl text-xs space-y-2">
-              <div className="flex items-center gap-1.5 font-bold text-amber-800">
-                <History className="w-4 h-4 text-amber-600" />
-                পূর্ববর্তী ব্যাংক হিস্ট্রি পাওয়া গেছে ({priorBanks.length}টি)
+            <div className="p-4 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 rounded-xl text-xs space-y-2">
+              <div className="flex items-center gap-1.5 font-bold text-amber-800 dark:text-amber-300">
+                <History className="w-4 h-4 text-amber-600 dark:text-amber-400" />
+                Prior Bank History Found ({priorBanks.length})
               </div>
-              <p className="text-amber-700">এই দাতার পূর্বে নিম্নোক্ত ব্যাংক কোডগুলো ছিল। নতুন চক্রের জন্য একটি নতুন ইউনিক ব্যাংক কোড দিন:</p>
               <div className="flex flex-wrap gap-2 pt-1">
                 {priorBanks.map(b => (
-                  <span key={b._id} className="px-2 py-1 bg-white border border-amber-300 rounded font-mono font-semibold text-slate-700">
-                    {b.bankCode} ({b.status === 'collected' ? 'সংগৃহীত' : b.status})
+                  <span key={b._id} className="px-2 py-1 bg-white dark:bg-slate-800 border border-amber-300 dark:border-amber-700 rounded font-mono font-semibold text-slate-700 dark:text-slate-200">
+                    {b.bankCode} ({b.status})
                   </span>
                 ))}
               </div>
@@ -185,84 +187,81 @@ export default function NewBank() {
           )}
 
           <form onSubmit={handleSubmit} className="space-y-4">
-            {/* Required Unique Bank Code */}
             <div>
-              <label className="block text-xs font-bold text-clay-700 uppercase tracking-wider mb-1.5">
-                ব্যাংক কোড (Unique Bank Code) <span className="text-rose-500">*</span>
+              <label className="block text-xs font-bold text-clay-700 dark:text-clay-400 uppercase tracking-wider mb-1.5">
+                {t('newBank.bankCode')} <span className="text-rose-500">*</span>
               </label>
               <input
                 type="text"
                 required
                 value={bankCode}
                 onChange={(e) => setBankCode(e.target.value)}
-                placeholder="যেমন: MB-2026-0147"
-                className="w-full px-4 py-2.5 bg-clay-50/50 border border-clay-300 rounded-xl text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-clay-500"
+                placeholder="e.g. MB-2026-0147"
+                className="w-full px-4 py-2.5 bg-clay-50/50 dark:bg-slate-800 border border-clay-300 dark:border-slate-700 rounded-xl text-sm font-semibold text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-clay-500"
               />
-              <span className="text-[10px] text-slate-400 mt-1 block">প্রতিটি মাটির ব্যাংকের গায়ে থাকা অনন্য নম্বর লিখুন।</span>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label className="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1.5">দাতার সম্পূর্ণ নাম</label>
+                <label className="block text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1.5">{t('newBank.ownerName')}</label>
                 <input
                   type="text"
                   required
                   value={ownerName}
                   onChange={(e) => setOwnerName(e.target.value)}
-                  placeholder="যেমন: জামাল হোসেন"
-                  className="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-clay-500"
+                  placeholder="e.g. Jamal Hossain"
+                  className="w-full px-4 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-clay-500"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1.5">ফোন নম্বর</label>
+                <label className="block text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1.5">{t('newBank.ownerPhone')}</label>
                 <input
                   type="text"
                   required
                   value={ownerPhone}
                   onChange={(e) => setOwnerPhone(e.target.value)}
-                  placeholder="যেমন: 017xxxxxxxx"
-                  className="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-clay-500"
+                  placeholder="e.g. 017xxxxxxxx"
+                  className="w-full px-4 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-clay-500"
                 />
               </div>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label className="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1.5">ইমেইল ঠিকানা</label>
+                <label className="block text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1.5">{t('newBank.ownerEmail')}</label>
                 <input
                   type="email"
                   required
                   value={ownerEmail}
                   onChange={(e) => setOwnerEmail(e.target.value)}
-                  placeholder="যেমন: jamal@example.com"
-                  className="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-clay-500"
+                  placeholder="e.g. jamal@example.com"
+                  className="w-full px-4 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-clay-500"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1.5">বিতরণের তারিখ</label>
+                <label className="block text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1.5">Assigned Date</label>
                 <input
                   type="date"
                   required
                   value={assignedDate}
                   onChange={(e) => setAssignedDate(e.target.value)}
-                  className="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-clay-500"
+                  className="w-full px-4 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-clay-500"
                 />
               </div>
             </div>
 
-            {/* Coordinator specific fields */}
             {user.role === 'team_leader_head' && (
               <div>
-                <label className="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1.5">ব্যবস্থাপক টিম লিডার</label>
+                <label className="block text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1.5">{t('newBank.assignedTL')}</label>
                 <select
                   required
                   value={managedByTeamLeader}
                   onChange={(e) => setManagedByTeamLeader(e.target.value)}
-                  className="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-clay-500"
+                  className="w-full px-4 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-clay-500"
                 >
-                  <option value="">টিম লিডার নির্বাচন করুন...</option>
+                  <option value="">Select Team Leader...</option>
                   {teamLeaders.map((tl) => (
                     <option key={tl._id} value={tl._id}>
                       {tl.name} ({tl.phone})
@@ -275,44 +274,40 @@ export default function NewBank() {
             <button
               type="submit"
               disabled={saving}
-              className="w-full mt-4 py-3.5 px-4 bg-clay-500 hover:bg-clay-600 active:bg-clay-700 text-white font-bold rounded-xl text-sm shadow-md hover:shadow-lg transition-all duration-150 flex items-center justify-center gap-1.5 disabled:opacity-50"
+              className="w-full mt-4 py-3.5 px-4 bg-clay-500 hover:bg-clay-600 text-white font-bold rounded-xl text-sm shadow-md hover:shadow-lg transition-all duration-150 flex items-center justify-center gap-1.5 disabled:opacity-50"
             >
               <Save className="w-4 h-4" />
-              {saving ? 'সংরক্ষণ করা হচ্ছে...' : 'ব্যাংক বিতরণ সংরক্ষণ করুন'}
+              {saving ? t('common.loading') : t('newBank.submit')}
             </button>
           </form>
         </div>
 
         {/* Right Form: Document AI fill (5 cols) */}
         {user.role !== 'donor' && (
-          <div className="lg:col-span-5 bg-white rounded-2xl border border-slate-100 shadow-sm p-6 space-y-4">
-            <h3 className="text-lg font-bold text-slate-800 flex items-center gap-2">
-              <Sparkles className="w-5 h-5 text-clay-500 animate-pulse" />
-              AI ডকুমেন্ট অটো-ফিল
+          <div className="lg:col-span-5 bg-white dark:bg-slate-900 rounded-2xl border border-slate-100 dark:border-slate-800 shadow-sm p-6 space-y-4">
+            <h3 className="text-lg font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2">
+              <Sparkles className="w-5 h-5 text-clay-500 dark:text-clay-400 animate-pulse" />
+              AI Document Auto-Fill
             </h3>
-            <p className="text-xs text-slate-400">হাতে লেখা আবেদন ফর্ম, স্ক্রিনশট বা নিবন্ধিত কাগজের ছবি আপলোড করুন; AI স্বয়ংক্রিয়ভাবে দাতার তথ্য ও বিতরণ তারিখ এক্সট্র্যাক্ট করবে।</p>
+            <p className="text-xs text-slate-400 dark:text-slate-500">Upload paper form / photo; AI extracts donor info automatically.</p>
 
             {aiLoading ? (
-              <div className="border border-dashed border-clay-200 bg-clay-50/50 rounded-2xl p-8 flex flex-col items-center justify-center text-center gap-3">
+              <div className="border border-dashed border-clay-200 dark:border-clay-800 bg-clay-50/50 dark:bg-slate-800 rounded-2xl p-8 flex flex-col items-center justify-center text-center gap-3">
                 <Loader2 className="w-10 h-10 text-clay-500 animate-spin" />
-                <div className="space-y-1">
-                  <p className="text-sm font-bold text-slate-700">আবেদনপত্র বিশ্লেষণ হচ্ছে...</p>
-                  <p className="text-[10px] text-slate-400">Gemini AI ডেটা প্রসেস করছে।</p>
-                </div>
+                <p className="text-sm font-bold text-slate-700 dark:text-slate-200">Processing with Gemini AI...</p>
               </div>
             ) : (
-              <div className="border-2 border-dashed border-slate-200 hover:border-clay-500/50 bg-slate-50 hover:bg-clay-50/10 rounded-2xl p-6 transition flex flex-col items-center justify-center text-center relative cursor-pointer">
+              <div className="border-2 border-dashed border-slate-200 dark:border-slate-700 hover:border-clay-500/50 bg-slate-50 dark:bg-slate-800/50 rounded-2xl p-6 transition flex flex-col items-center justify-center text-center relative cursor-pointer">
                 <input
                   type="file"
                   accept="image/*,application/pdf"
                   onChange={handleDocUpload}
                   className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
                 />
-                <div className="w-12 h-12 rounded-full bg-clay-100 flex items-center justify-center text-clay-500 mb-3 shrink-0">
+                <div className="w-12 h-12 rounded-full bg-clay-100 dark:bg-slate-800 flex items-center justify-center text-clay-500 mb-3 shrink-0">
                   <Upload className="w-5 h-5" />
                 </div>
-                <span className="text-sm font-bold text-slate-700">ছবি/পিডিএফ ড্রপ বা আপলোড</span>
-                <span className="text-[10px] text-slate-400 mt-1">PNG, JPG, PDF ফাইল সমর্থন করে</span>
+                <span className="text-sm font-bold text-slate-700 dark:text-slate-200">Drop / Upload Photo or PDF</span>
               </div>
             )}
           </div>

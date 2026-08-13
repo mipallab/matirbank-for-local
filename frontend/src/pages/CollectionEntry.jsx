@@ -1,23 +1,25 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { bankAPI, collectionAPI } from '../services/api.js';
+import { useTranslation } from 'react-i18next';
 import { ArrowLeft, Coins, AlertCircle, CheckCircle2, ChevronRight, Edit3 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 
 const DENOMINATIONS_META = [
-  { key: 'coin', label: 'কয়েন (Coins)', val: 1 },
-  { key: 'tk5', label: '৳৫ নোট', val: 5 },
-  { key: 'tk10', label: '৳১০ নোট', val: 10 },
-  { key: 'tk20', label: '৳২০ নোট', val: 20 },
-  { key: 'tk50', label: '৳৫০ নোট', val: 50 },
-  { key: 'tk100', label: '৳১০০ নোট', val: 100 },
-  { key: 'tk500', label: '৳৫০০ নোট', val: 500 },
-  { key: 'tk1000', label: '৳১০০০ নোট', val: 1000 },
+  { key: 'coin', labelKey: 'entry.coin', val: 1 },
+  { key: 'tk5', labelKey: 'entry.notes5', labelDefault: '৳5 Note', val: 5 },
+  { key: 'tk10', labelKey: 'entry.notes10', labelDefault: '৳10 Note', val: 10 },
+  { key: 'tk20', labelKey: 'entry.notes20', labelDefault: '৳20 Note', val: 20 },
+  { key: 'tk50', labelKey: 'entry.notes50', labelDefault: '৳50 Note', val: 50 },
+  { key: 'tk100', labelKey: 'entry.notes100', val: 100 },
+  { key: 'tk500', labelKey: 'entry.notes500', val: 500 },
+  { key: 'tk1000', labelKey: 'entry.notes1000', val: 1000 },
 ];
 
 export default function CollectionEntry() {
   const { id } = useParams();
   const navigate = useNavigate();
+  const { t, i18n } = useTranslation();
 
   const [bank, setBank] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -43,7 +45,7 @@ export default function CollectionEntry() {
         setBank(bankData);
 
         if (bankData.status === 'collected') {
-          setError('এই ব্যাংকটি ইতিমধ্যে টিম লিডার দ্বারা অনুমোদিত ও সংগ্রহ করা হয়েছে। এই ব্যাংকে আর কোনো তথ্য পরিবর্তন বা নতুন অনুরোধ জমা দেওয়া সম্ভব নয়।');
+          setError(i18n.language === 'bn' ? 'এই ব্যাংকটি ইতিমধ্যে টিম লিডার দ্বারা অনুমোদিত ও সংগ্রহ করা হয়েছে।' : 'This bank is already collected and approved by Team Leader.');
           setLoading(false);
           return;
         }
@@ -57,7 +59,6 @@ export default function CollectionEntry() {
           setEditMode(true);
           setExistingCollectionId(pendingCollection._id);
 
-          // Pre-fill the form with existing denominations
           const dens = pendingCollection.denominations || {};
           const newCounts = { coin: 0, tk5: 0, tk10: 0, tk20: 0, tk50: 0, tk100: 0, tk500: 0, tk1000: 0 };
           DENOMINATIONS_META.forEach(d => {
@@ -67,34 +68,21 @@ export default function CollectionEntry() {
           setTornNoteAmount(pendingCollection.tornNoteAmount || 0);
           setInvalidNoteAmount(pendingCollection.invalidNoteAmount || 0);
 
-          // Notify backend that donor is editing
           try {
             await collectionAPI.startEdit(pendingCollection._id);
           } catch (editErr) {
-            // Non-fatal — TL just won't see the editing flag immediately
             console.warn('Could not set editing flag:', editErr);
           }
         }
       } catch (err) {
-        setError('ব্যাংক বিবরণ লোড করা সম্ভব হয়নি।');
+        setError(t('common.error'));
       } finally {
         setLoading(false);
       }
     };
     fetchBankAndCheck();
-
-    // Cleanup: if the user navigates away while editing, cancel the editing flag
-    return () => {
-      // We can't await in cleanup, so fire-and-forget
-      if (existingCollectionId) {
-        // The update endpoint will clear isBeingEdited, but if user navigates away
-        // without saving, we should cancel editing. We'll handle this via a 
-        // beforeunload or leave it for the TL to see the live status.
-      }
-    };
   }, [id]);
 
-  // Stepper increment/decrement
   const adjustCount = (key, delta) => {
     setCounts((prev) => ({
       ...prev,
@@ -102,7 +90,6 @@ export default function CollectionEntry() {
     }));
   };
 
-  // Grand total live calculation
   const getGrandTotal = () => {
     const sumDenoms = DENOMINATIONS_META.reduce((acc, curr) => {
       return acc + (counts[curr.key] * curr.val);
@@ -125,14 +112,12 @@ export default function CollectionEntry() {
 
     try {
       if (editMode && existingCollectionId) {
-        // UPDATE existing pending request
         await collectionAPI.update(existingCollectionId, {
           denominations,
           tornNoteAmount: Number(tornNoteAmount),
           invalidNoteAmount: Number(invalidNoteAmount),
         });
       } else {
-        // CREATE new request
         const collectionData = {
           bankId: id,
           denominations,
@@ -147,7 +132,7 @@ export default function CollectionEntry() {
         navigate(-1);
       }, 2000);
     } catch (err) {
-      setError(err.message || 'সংগ্রহ অনুরোধ জমা দিতে সমস্যা হয়েছে।');
+      setError(err.message || t('common.error'));
     } finally {
       setSubmitting(false);
     }
@@ -162,14 +147,19 @@ export default function CollectionEntry() {
   }
 
   const grandTotal = getGrandTotal();
+  const formatNumber = (num) => {
+    if (num === undefined || num === null) return '0';
+    const locale = i18n.language === 'bn' ? 'bn-BD' : 'en-US';
+    return num.toLocaleString(locale);
+  };
 
   return (
-    <div className="max-w-2xl mx-auto space-y-6 text-left relative">
+    <div className="max-w-2xl mx-auto space-y-6 text-left relative pb-12">
       <button
         onClick={() => navigate(-1)}
-        className="flex items-center gap-1.5 text-xs text-slate-500 hover:text-slate-800 transition"
+        className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 transition"
       >
-        <ArrowLeft className="w-4 h-4" /> ফিরে যান
+        <ArrowLeft className="w-4 h-4" /> {i18n.language === 'bn' ? 'ফিরে যান' : 'Go Back'}
       </button>
 
       {/* Success Modal */}
@@ -181,56 +171,48 @@ export default function CollectionEntry() {
             exit={{ opacity: 0 }}
             className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4"
           >
-            <div className="bg-white p-8 rounded-3xl max-w-sm w-full text-center space-y-4 shadow-2xl">
-              <div className="w-16 h-16 bg-emerald-100 text-emerald-600 rounded-full flex items-center justify-center mx-auto shadow-md">
+            <div className="bg-white dark:bg-slate-900 p-8 rounded-3xl max-w-sm w-full text-center space-y-4 shadow-2xl border border-slate-100 dark:border-slate-800">
+              <div className="w-16 h-16 bg-emerald-100 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 rounded-full flex items-center justify-center mx-auto shadow-md">
                 <CheckCircle2 className="w-10 h-10" />
               </div>
-              <h3 className="text-xl font-bold text-slate-800">
-                {editMode ? 'অনুরোধ আপডেট হয়েছে!' : 'সংগ্রহ অনুরোধ জমা হয়েছে!'}
+              <h3 className="text-xl font-bold text-slate-800 dark:text-slate-100">
+                {editMode ? (i18n.language === 'bn' ? 'অনুরোধ আপডেট হয়েছে!' : 'Request Updated!') : (i18n.language === 'bn' ? 'সংগ্রহ অনুরোধ জমা হয়েছে!' : 'Collection Request Submitted!')}
               </h3>
-              <p className="text-xs text-slate-500">
-                ৳{grandTotal} টাকার সংগ্রহ অনুরোধ {editMode ? 'আপডেট করা হয়েছে।' : 'টিম লিডারের কাছে পাঠানো হয়েছে।'}
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                ৳{formatNumber(grandTotal)} {i18n.language === 'bn' ? 'টাকার সংগ্রহ অনুরোধ পাঠানো হয়েছে।' : 'collection request processed.'}
               </p>
-              <div className="w-full bg-slate-50 rounded-xl p-3 border text-xs text-slate-600">
-                ব্যাংক কোড: <span className="font-bold">{bank?.bankCode || bank?.ownerName}</span>
-              </div>
             </div>
           </motion.div>
         )}
       </AnimatePresence>
 
-      <div className="bg-white rounded-2xl border border-slate-100 shadow-sm p-6 sm:p-8 space-y-6">
-        <div className="flex justify-between items-start pb-4 border-b border-slate-50">
+      <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-100 dark:border-slate-800 shadow-sm p-6 sm:p-8 space-y-6">
+        <div className="flex justify-between items-start pb-4 border-b border-slate-50 dark:border-slate-800">
           <div>
             <div className="flex items-center gap-2">
-              <h2 className="text-xl font-bold text-slate-800">
-                {editMode ? 'অনুরোধ সম্পাদনা করুন' : 'টাকা গণনা ও জমা অনুরোধ'}
+              <h2 className="text-xl font-bold text-slate-800 dark:text-slate-100">
+                {editMode ? (i18n.language === 'bn' ? 'অনুরোধ সম্পাদনা করুন' : 'Edit Request') : t('entry.title')}
               </h2>
               {editMode && (
-                <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-amber-700 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-full">
-                  <Edit3 className="w-3 h-3" /> সম্পাদনা মোড
+                <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800 px-2 py-0.5 rounded-full">
+                  <Edit3 className="w-3 h-3" /> Edit Mode
                 </span>
               )}
             </div>
-            <p className="text-xs text-slate-400 mt-0.5">
-              ব্যাংক কোড: <span className="font-semibold text-slate-700">{bank?.bankCode}</span> ({bank?.ownerName})
+            <p className="text-xs text-slate-400 dark:text-slate-500 mt-0.5">
+              {t('entry.subtitle')} <span className="font-semibold text-slate-700 dark:text-slate-300">{bank?.bankCode}</span> ({bank?.ownerName})
             </p>
-            {editMode && (
-              <p className="text-xs text-amber-600 mt-1">
-                ⚠ এই ব্যাংকের একটি পেন্ডিং অনুরোধ আছে। আপনি সেটি সম্পাদনা করছেন।
-              </p>
-            )}
           </div>
 
           {/* Live Total Indicator */}
-          <div className="bg-clay-50 border border-clay-100 text-clay-700 rounded-2xl px-4 py-2 text-right shrink-0">
-            <span className="text-[10px] font-semibold uppercase block tracking-wider">মোট গণনা</span>
-            <span className="text-xl font-extrabold">৳{grandTotal.toLocaleString('bn-BD')}</span>
+          <div className="bg-clay-50 dark:bg-clay-950/50 border border-clay-100 dark:border-clay-900 text-clay-700 dark:text-clay-300 rounded-2xl px-4 py-2 text-right shrink-0">
+            <span className="text-[10px] font-semibold uppercase block tracking-wider">{t('entry.grandTotal')}</span>
+            <span className="text-xl font-extrabold">৳{formatNumber(grandTotal)}</span>
           </div>
         </div>
 
         {error && (
-          <div className="p-3.5 bg-rose-50 border-l-4 border-rose-500 text-rose-800 rounded-lg text-sm flex items-start gap-2.5">
+          <div className="p-3.5 bg-rose-50 dark:bg-rose-950/40 border-l-4 border-rose-500 text-rose-800 dark:text-rose-300 rounded-lg text-sm flex items-start gap-2.5">
             <AlertCircle className="w-4 h-4 mt-0.5 flex-shrink-0" />
             <span>{error}</span>
           </div>
@@ -241,23 +223,24 @@ export default function CollectionEntry() {
             {DENOMINATIONS_META.map((denom) => {
               const countVal = counts[denom.key] || 0;
               const totalVal = countVal * denom.val;
+              const denomLabel = t(denom.labelKey) || denom.labelDefault || denom.key;
               return (
                 <div
                   key={denom.key}
-                  className="flex items-center justify-between p-3 rounded-xl border bg-slate-50/50 border-slate-100 hover:border-slate-200 transition-all duration-150"
+                  className="flex items-center justify-between p-3 rounded-xl border bg-slate-50/50 dark:bg-slate-800/50 border-slate-100 dark:border-slate-800 hover:border-slate-200 dark:hover:border-slate-700 transition-all duration-150"
                 >
                   <div className="text-left">
-                    <span className="font-bold text-slate-700 text-sm sm:text-base">{denom.label}</span>
-                    <span className="text-[10px] text-slate-400 block mt-0.5">মান: ৳{denom.val}</span>
+                    <span className="font-bold text-slate-700 dark:text-slate-200 text-sm sm:text-base">{denomLabel}</span>
+                    <span className="text-[10px] text-slate-400 dark:text-slate-500 block mt-0.5">Value: ৳{denom.val}</span>
                   </div>
 
                   <div className="flex items-center gap-4">
                     {/* Steppers */}
-                    <div className="flex items-center bg-white border border-slate-200 rounded-lg overflow-hidden shrink-0">
+                    <div className="flex items-center bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg overflow-hidden shrink-0">
                       <button
                         type="button"
                         onClick={() => adjustCount(denom.key, -1)}
-                        className="w-10 h-9 flex items-center justify-center font-bold text-slate-600 hover:bg-slate-50 border-r border-slate-150 transition"
+                        className="w-10 h-9 flex items-center justify-center font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 border-r border-slate-200 dark:border-slate-700 transition"
                       >
                         -
                       </button>
@@ -269,20 +252,20 @@ export default function CollectionEntry() {
                           const val = e.target.value === '' ? 0 : parseInt(e.target.value, 10);
                           setCounts((prev) => ({ ...prev, [denom.key]: Math.max(0, isNaN(val) ? 0 : val) }));
                         }}
-                        className="w-14 h-9 text-center font-bold text-slate-800 text-sm bg-transparent outline-none focus:bg-clay-50 transition [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                        className="w-14 h-9 text-center font-bold text-slate-800 dark:text-slate-100 text-sm bg-transparent outline-none [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
                       />
                       <button
                         type="button"
                         onClick={() => adjustCount(denom.key, 1)}
-                        className="w-10 h-9 flex items-center justify-center font-bold text-slate-600 hover:bg-slate-50 border-l border-slate-150 transition"
+                        className="w-10 h-9 flex items-center justify-center font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 border-l border-slate-200 dark:border-slate-700 transition"
                       >
                         +
                       </button>
                     </div>
 
                     {/* Total */}
-                    <div className="w-20 text-right font-extrabold text-slate-800 text-sm sm:text-base shrink-0">
-                      ৳{totalVal.toLocaleString('bn-BD')}
+                    <div className="w-20 text-right font-extrabold text-slate-800 dark:text-slate-100 text-sm sm:text-base shrink-0">
+                      ৳{formatNumber(totalVal)}
                     </div>
                   </div>
                 </div>
@@ -291,26 +274,26 @@ export default function CollectionEntry() {
           </div>
 
           {/* Torn & Invalid Fields */}
-          <div className="grid grid-cols-2 gap-4 pt-3 border-t border-slate-100">
+          <div className="grid grid-cols-2 gap-4 pt-3 border-t border-slate-100 dark:border-slate-800">
             <div>
-              <label className="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1.5">ছেঁড়া/ফাঁটা টাকার পরিমাণ (৳)</label>
+              <label className="block text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1.5">{t('entry.tornNote')}</label>
               <input
                 type="number"
                 min="0"
                 value={tornNoteAmount}
                 onChange={(e) => setTornNoteAmount(Math.max(0, Number(e.target.value)))}
-                className="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-clay-500"
+                className="w-full px-4 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-clay-500"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1.5">বাতিল নোটের পরিমাণ (৳)</label>
+              <label className="block text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1.5">{t('entry.invalidNote')}</label>
               <input
                 type="number"
                 min="0"
                 value={invalidNoteAmount}
                 onChange={(e) => setInvalidNoteAmount(Math.max(0, Number(e.target.value)))}
-                className="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-clay-500"
+                className="w-full px-4 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-clay-500"
               />
             </div>
           </div>
@@ -324,10 +307,7 @@ export default function CollectionEntry() {
                 : 'bg-clay-500 hover:bg-clay-600 active:bg-clay-700'
             }`}
           >
-            {submitting
-              ? (editMode ? 'আপডেট হচ্ছে...' : 'অনুরোধ জমা হচ্ছে...')
-              : (editMode ? 'আপডেট করে টিম লিডারের কাছে পাঠান' : 'টিম লিডারের কাছে জমা অনুরোধ পাঠান')
-            }
+            {editMode ? t('entry.saveEdit') : t('entry.submit')}
             <ChevronRight className="w-4 h-4" />
           </button>
         </form>

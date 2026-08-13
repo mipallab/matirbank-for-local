@@ -8,6 +8,19 @@
     <link rel="manifest" href="/manifest.json" />
     <meta name="theme-color" content="#e17024" />
     <title>মাটির ব্যাংক মনোহরদী - Matir Bank</title>
+    <script>
+      (function() {
+        try {
+          var mode = localStorage.getItem('themeMode');
+          var supportDarkMode = window.matchMedia('(prefers-color-scheme: dark)').matches;
+          if (mode === 'dark' || (!mode || mode === 'system') && supportDarkMode) {
+            document.documentElement.classList.add('dark');
+          } else {
+            document.documentElement.classList.remove('dark');
+          }
+        } catch (e) {}
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

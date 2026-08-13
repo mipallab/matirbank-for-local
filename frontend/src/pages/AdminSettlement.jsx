@@ -1,10 +1,12 @@
 import React, { useState, useEffect } from 'react';
 import { settlementAPI, aiAPI } from '../services/api.js';
 import { useSocket } from '../context/SocketContext.jsx';
+import { useTranslation } from 'react-i18next';
 import { CheckCircle2, Upload, FileText, AlertCircle, RefreshCw, Sparkles, Building2, User, Phone, Check, ShieldCheck } from 'lucide-react';
 
 export default function AdminSettlement() {
   const { socket } = useSocket();
+  const { t, i18n } = useTranslation();
   const [activeTab, setActiveTab] = useState('manual'); // 'manual' | 'ai'
   const [collections, setCollections] = useState([]);
   const [mrInputs, setMrInputs] = useState({}); // { collectionId: mrNumber }
@@ -32,7 +34,7 @@ export default function AdminSettlement() {
       });
       setMrInputs(initialInputs);
     } catch (err) {
-      setError(err.message || 'নিষ্পত্তি তালিকা লোড করতে ব্যর্থ হয়েছে।');
+      setError(err.message || t('common.error'));
     } finally {
       setLoading(false);
     }
@@ -71,299 +73,330 @@ export default function AdminSettlement() {
     setMrInputs(prev => ({ ...prev, [id]: val }));
   };
 
-  const handleSingleSettle = async (collectionId) => {
-    const mrNumber = mrInputs[collectionId];
-    if (!mrNumber || !mrNumber.trim()) {
-      alert('অনুগ্রহ করে মানি রিসিট (MR) নম্বর লিখুন।');
+  const handleSingleSettle = async (colId) => {
+    const mr = mrInputs[colId];
+    if (!mr || !mr.trim()) {
+      alert(i18n.language === 'bn' ? 'MR নম্বর প্রদান করুন।' : 'Please enter MR Number.');
       return;
     }
-
     setSubmitting(true);
     setError('');
-    setSuccessMsg('');
     try {
-      const res = await settlementAPI.settleOne(collectionId, mrNumber.trim());
-      setSuccessMsg(res.message || 'সফলভাবে নিষ্পত্তি হয়েছে।');
-      fetchSettlementView();
+      const res = await settlementAPI.settleSingle(colId, mr);
+      setSuccessMsg(res.message || t('common.success'));
+      await fetchSettlementView();
+      setTimeout(() => setSuccessMsg(''), 4000);
     } catch (err) {
-      setError(err.message || 'নিষ্পত্তি সম্পন্ন করতে সমস্যা হয়েছে।');
+      setError(err.message || t('common.error'));
     } finally {
       setSubmitting(false);
     }
   };
 
-  const handleBulkSubmit = async () => {
-    // Collect rows that have a filled MR Number
+  const handleBulkSettle = async () => {
     const payload = Object.entries(mrInputs)
-      .filter(([_, mr]) => mr && mr.trim() !== '')
-      .map(([colId, mr]) => ({ collectionId: colId, mrNumber: mr.trim() }));
+      .filter(([_, mr]) => mr && mr.trim())
+      .map(([collectionId, mrNumber]) => ({ collectionId, mrNumber: mrNumber.trim() }));
 
     if (payload.length === 0) {
-      alert('কমপক্ষে একটি ঘরে MR নম্বর পূরণ করুন।');
+      alert(i18n.language === 'bn' ? 'কমপক্ষে একটি ঘরের MR নম্বর পুরন করুন।' : 'Fill at least one MR Number.');
       return;
     }
 
     setSubmitting(true);
     setError('');
-    setSuccessMsg('');
     try {
       const res = await settlementAPI.bulkSettle(payload);
-      setSuccessMsg(res.message || 'বাল্ক নিষ্পত্তি সম্পন্ন হয়েছে।');
-      fetchSettlementView();
+      setSuccessMsg(res.message || t('common.success'));
+      await fetchSettlementView();
+      setTimeout(() => setSuccessMsg(''), 4000);
     } catch (err) {
-      setError(err.message || 'বাল্ক নিষ্পত্তি প্রক্রিয়ায় সমস্যা হয়েছে।');
+      setError(err.message || t('common.error'));
     } finally {
       setSubmitting(false);
     }
   };
 
-  const handleAiFileUpload = async (e) => {
-    e.preventDefault();
-    if (!aiFile) return;
+  const handleFileChange = (e) => {
+    if (e.target.files && e.target.files[0]) {
+      setAiFile(e.target.files[0]);
+    }
+  };
 
+  const handleAiExtract = async () => {
+    if (!aiFile) return;
     setAiExtracting(true);
     setError('');
-    setAiResult(null);
-
-    const formData = new FormData();
-    formData.append('receipt', aiFile);
-
     try {
-      const res = await aiAPI.extractReceipt(formData);
-      setAiResult(res);
-
-      // Apply matched MR numbers to inputs
-      if (res.matched && res.matched.length > 0) {
-        setMrInputs(prev => {
-          const updated = { ...prev };
-          res.matched.forEach(item => {
-            if (item.collectionId && item.mrNumber) {
-              updated[item.collectionId] = item.mrNumber;
-            }
-          });
-          return updated;
-        });
-      }
+      const data = await aiAPI.extractReceipt(aiFile);
+      setAiResult(data);
     } catch (err) {
-      setError(err.message || 'রিসিট স্ক্যান করতে সমস্যা হয়েছে।');
+      setError(err.message || t('common.error'));
     } finally {
       setAiExtracting(false);
     }
   };
 
-  const bnDate = (d) => d ? new Date(d).toLocaleDateString('bn-BD') : '';
+  const applyMatchedMRs = () => {
+    if (!aiResult?.matchedCollections) return;
+    const newInputs = { ...mrInputs };
+    aiResult.matchedCollections.forEach(m => {
+      if (m.collectionId && m.extractedMRNumber) {
+        newInputs[m.collectionId] = m.extractedMRNumber;
+      }
+    });
+    setMrInputs(newInputs);
+    setActiveTab('manual');
+    setSuccessMsg(i18n.language === 'bn' ? 'AI স্ক্যান করা MR নম্বরসমূহ ফর্ম-এ সফলভাবে প্রয়োগ করা হয়েছে।' : 'AI extracted MR numbers applied to form.');
+    setTimeout(() => setSuccessMsg(''), 4000);
+  };
+
+  const formatNumber = (num) => {
+    if (num === undefined || num === null) return '0';
+    const locale = i18n.language === 'bn' ? 'bn-BD' : 'en-US';
+    return num.toLocaleString(locale);
+  };
+
+  const formatDate = (dateStr) => {
+    if (!dateStr) return 'N/A';
+    const locale = i18n.language === 'bn' ? 'bn-BD' : 'en-US';
+    return new Date(dateStr).toLocaleDateString(locale, {
+      year: 'numeric',
+      month: 'short',
+      day: 'numeric',
+    });
+  };
 
   return (
     <div className="space-y-6 text-left max-w-6xl mx-auto pb-12">
-      {/* Header */}
-      <div className="bg-gradient-to-r from-clay-600 to-clay-700 text-white p-6 sm:p-8 rounded-3xl shadow-lg flex justify-between items-center flex-wrap gap-4">
-        <div>
-          <h1 className="text-2xl font-extrabold flex items-center gap-2">
-            <ShieldCheck className="w-7 h-7 text-emerald-300" /> ফাইনাল অ্যাডমিন নিষ্পত্তি (MR Entry)
+      {/* Top Header */}
+      <div className="bg-gradient-to-r from-clay-600 to-clay-700 dark:from-slate-900 dark:to-slate-950 p-6 sm:p-8 rounded-3xl text-white shadow-xl flex flex-col sm:flex-row justify-between items-start sm:items-center gap-6 border border-clay-500/20 dark:border-slate-800">
+        <div className="space-y-2 z-10">
+          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight flex items-center gap-2">
+            <ShieldCheck className="w-7 h-7 text-emerald-400" />
+            {t('settlement.title')}
           </h1>
-          <p className="text-clay-100 text-sm mt-1">
-            টিম লিডার কর্তৃক প্রস্তাবিত কালেকশন সমূহে মানি রিসিট (MR) নম্বর দিয়ে চূড়ান্ত নিষ্পত্তি সম্পন্ন করুন।
+          <p className="text-clay-100 dark:text-slate-400 text-sm max-w-md">
+            {t('settlement.subtitle')}
           </p>
         </div>
-        <button
-          onClick={fetchSettlementView}
-          className="p-2.5 bg-white/10 hover:bg-white/20 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition"
-        >
-          <RefreshCw className="w-4 h-4" /> রিফ্রেশ
-        </button>
+
+        {/* Tab Selection */}
+        <div className="flex bg-clay-800/50 dark:bg-slate-800/80 p-1.5 rounded-2xl border border-clay-500/30 dark:border-slate-700 shrink-0">
+          <button
+            onClick={() => setActiveTab('manual')}
+            className={`px-4 py-2 rounded-xl text-xs font-bold transition flex items-center gap-1.5 ${
+              activeTab === 'manual'
+                ? 'bg-white text-clay-700 dark:bg-slate-900 dark:text-slate-100 shadow'
+                : 'text-clay-100 hover:text-white dark:text-slate-400'
+            }`}
+          >
+            <FileText className="w-4 h-4" />
+            {t('settlement.manualTab')}
+          </button>
+          <button
+            onClick={() => setActiveTab('ai')}
+            className={`px-4 py-2 rounded-xl text-xs font-bold transition flex items-center gap-1.5 ${
+              activeTab === 'ai'
+                ? 'bg-white text-clay-700 dark:bg-slate-900 dark:text-slate-100 shadow'
+                : 'text-clay-100 hover:text-white dark:text-slate-400'
+            }`}
+          >
+            <Sparkles className="w-4 h-4 text-amber-400 animate-pulse" />
+            {t('settlement.aiTab')}
+          </button>
+        </div>
       </div>
 
-      {/* Tabs */}
-      <div className="flex border-b border-slate-200 gap-4">
-        <button
-          onClick={() => setActiveTab('manual')}
-          className={`pb-3 text-sm font-bold flex items-center gap-2 border-b-2 transition ${activeTab === 'manual' ? 'border-clay-500 text-clay-600' : 'border-transparent text-slate-400 hover:text-slate-600'}`}
-        >
-          <FileText className="w-4 h-4" /> ম্যানুয়াল MR এন্ট্রি ({collections.length})
-        </button>
-        <button
-          onClick={() => setActiveTab('ai')}
-          className={`pb-3 text-sm font-bold flex items-center gap-2 border-b-2 transition ${activeTab === 'ai' ? 'border-clay-500 text-clay-600' : 'border-transparent text-slate-400 hover:text-slate-600'}`}
-        >
-          <Sparkles className="w-4 h-4 text-amber-500" /> AI স্লিপ স্ক্যান ও অটো ম্যাকিং
-        </button>
-      </div>
-
+      {/* Messages */}
       {error && (
-        <div className="p-4 bg-rose-50 text-rose-800 border border-rose-200 rounded-xl text-sm font-medium flex items-center gap-2">
-          <AlertCircle className="w-5 h-5 text-rose-600 shrink-0" /> {error}
+        <div className="p-4 bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-rose-800 dark:text-rose-300 rounded-2xl text-sm font-bold flex items-center gap-2">
+          <AlertCircle className="w-5 h-5 shrink-0" />
+          <span>{error}</span>
         </div>
       )}
 
       {successMsg && (
-        <div className="p-4 bg-emerald-50 text-emerald-800 border border-emerald-200 rounded-xl text-sm font-medium flex items-center gap-2">
-          <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" /> {successMsg}
+        <div className="p-4 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-300 rounded-2xl text-sm font-bold flex items-center gap-2">
+          <CheckCircle2 className="w-5 h-5 shrink-0 text-emerald-600" />
+          <span>{successMsg}</span>
         </div>
       )}
 
-      {/* MANUAL TAB */}
+      {/* TAB 1: MANUAL ENTRY */}
       {activeTab === 'manual' && (
         <div className="space-y-4">
-          <div className="flex justify-between items-center">
-            <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">
-              পেন্ডিং কালেকশন তালিকা (প্রতিটি সারিতে আলাদা MR নম্বর দিন)
+          <div className="flex justify-between items-center bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-100 dark:border-slate-800 shadow-sm">
+            <span className="text-sm font-bold text-slate-700 dark:text-slate-200">
+              {i18n.language === 'bn' ? 'নিষ্পত্তির অপেক্ষায় থাকা অনুরোধ:' : 'Pending Handovers:'} <strong className="text-clay-600 dark:text-clay-400">{formatNumber(collections.length)}</strong> টি
             </span>
-            {collections.length > 0 && (
-              <button
-                onClick={handleBulkSubmit}
-                disabled={submitting}
-                className="px-5 py-2.5 bg-clay-500 hover:bg-clay-600 text-white rounded-xl text-xs font-bold shadow transition disabled:opacity-50 flex items-center gap-1.5"
-              >
-                <Check className="w-4 h-4" /> পূরণকৃত সবকটি একসাথে সেভ করুন
-              </button>
-            )}
+
+            <button
+              disabled={submitting || collections.length === 0}
+              onClick={handleBulkSettle}
+              className="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white font-bold rounded-xl text-xs flex items-center gap-1.5 shadow"
+            >
+              <Check className="w-4 h-4" />
+              {t('settlement.bulkSettle')}
+            </button>
           </div>
 
           {loading ? (
-            <div className="py-12 text-center text-slate-400">লোড হচ্ছে...</div>
+            <div className="flex justify-center items-center py-20">
+              <div className="w-10 h-10 border-4 border-clay-500 border-t-transparent rounded-full animate-spin"></div>
+            </div>
           ) : collections.length === 0 ? (
-            <div className="bg-white border border-dashed border-slate-200 rounded-2xl py-12 text-center text-slate-400 text-sm">
-              বর্তমানে কোনো পেন্ডিং এডমিন নিষ্পত্তি নেই।
+            <div className="bg-white dark:bg-slate-900 border border-dashed border-slate-200 dark:border-slate-800 rounded-2xl py-16 text-center text-slate-400 dark:text-slate-500 text-sm">
+              {t('common.noData')}
             </div>
           ) : (
-            <div className="bg-white border border-slate-100 rounded-2xl shadow-sm overflow-hidden divide-y divide-slate-100">
-              {collections.map(col => (
-                <div key={col._id} className="p-4 sm:p-5 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
-                  <div className="space-y-1">
-                    <div className="flex items-center gap-2">
-                      <span className="font-mono text-xs bg-slate-100 font-bold px-2 py-0.5 rounded text-slate-700">
-                        {col.bankCode || 'N/A'}
-                      </span>
-                      <span className="font-bold text-slate-800 text-base">
-                        {col.bankId?.ownerName || 'Unknown Donor'}
-                      </span>
-                    </div>
-                    <div className="text-xs text-slate-500 flex flex-wrap gap-x-4 gap-y-1">
-                      <span className="flex items-center gap-1"><Phone className="w-3 h-3" /> {col.bankId?.ownerPhone}</span>
-                      <span className="flex items-center gap-1"><User className="w-3 h-3" /> টিএল: {col.tlReviewedBy?.name || 'N/A'}</span>
-                      <span>হ্যান্ডওভার: {bnDate(col.handoverAcceptedAt || col.updatedAt)}</span>
-                    </div>
-                  </div>
-
-                  <div className="flex items-center gap-3 w-full md:w-auto justify-end">
-                    <div className="text-right mr-2">
-                      <span className="text-xs text-slate-400 font-semibold block">মোট টাকা</span>
-                      <span className="text-lg font-extrabold text-clay-600">৳{col.grandTotal}</span>
-                    </div>
-
-                    <div className="flex items-center gap-2">
-                      <input
-                        type="text"
-                        placeholder="MR নম্বর লিখুন"
-                        value={mrInputs[col._id] || ''}
-                        onChange={(e) => handleMrChange(col._id, e.target.value)}
-                        className="px-3 py-2 border border-slate-300 rounded-xl text-xs font-mono font-bold text-slate-800 focus:ring-2 focus:ring-clay-500 w-36 sm:w-44"
-                      />
-                      <button
-                        onClick={() => handleSingleSettle(col._id)}
-                        disabled={submitting}
-                        className="px-3 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold transition shrink-0"
-                      >
-                        সেভ
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              ))}
+            <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-100 dark:border-slate-800 shadow-sm overflow-hidden">
+              <table className="w-full text-left border-collapse">
+                <thead>
+                  <tr className="bg-slate-50 dark:bg-slate-800/60 text-slate-400 dark:text-slate-500 text-xs font-semibold uppercase tracking-wider border-b border-slate-100 dark:border-slate-800">
+                    <th className="p-4">{i18n.language === 'bn' ? 'ব্যাংক তথ্য' : 'Bank Info'}</th>
+                    <th className="p-4">{i18n.language === 'bn' ? 'দাতা' : 'Donor'}</th>
+                    <th className="p-4 text-right">{i18n.language === 'bn' ? 'মোট টাকা' : 'Grand Total'}</th>
+                    <th className="p-4">{t('donor.mrNumber')}</th>
+                    <th className="p-4 text-center">{t('common.actions')}</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 dark:divide-slate-800 text-sm">
+                  {collections.map((col) => (
+                    <tr key={col._id} className="hover:bg-slate-50/50 dark:hover:bg-slate-800/40">
+                      <td className="p-4">
+                        <div className="flex items-center gap-2">
+                          <span className="font-mono font-bold text-clay-600 dark:text-clay-400 bg-clay-50 dark:bg-clay-950/50 px-2 py-0.5 rounded border border-clay-200 dark:border-clay-800 text-xs">
+                            {col.bankId?.bankCode || 'Code N/A'}
+                          </span>
+                          <span className="font-bold text-slate-800 dark:text-slate-100">{col.bankId?.ownerName}</span>
+                        </div>
+                        <span className="text-[11px] text-slate-400 dark:text-slate-500 block mt-0.5">
+                          Handover Accepted: {formatDate(col.handoverAcceptedAt || col.createdAt)}
+                        </span>
+                      </td>
+                      <td className="p-4">
+                        <span className="font-semibold text-slate-700 dark:text-slate-300 block">{col.submittedBy?.name || 'Donor'}</span>
+                        <span className="text-xs text-slate-400 dark:text-slate-500">{col.submittedBy?.phone}</span>
+                      </td>
+                      <td className="p-4 text-right font-extrabold text-clay-600 dark:text-clay-400 text-base">
+                        ৳{formatNumber(col.grandTotal)}
+                      </td>
+                      <td className="p-4">
+                        <input
+                          type="text"
+                          value={mrInputs[col._id] || ''}
+                          onChange={(e) => handleMrChange(col._id, e.target.value)}
+                          placeholder={t('settlement.mrPlaceholder')}
+                          className="w-full px-3 py-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-mono font-bold text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-clay-500"
+                        />
+                      </td>
+                      <td className="p-4 text-center">
+                        <button
+                          disabled={submitting}
+                          onClick={() => handleSingleSettle(col._id)}
+                          className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white font-bold rounded-xl text-xs transition shadow"
+                        >
+                          {t('settlement.settleSingle')}
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
           )}
         </div>
       )}
 
-      {/* AI RECEIPT TAB */}
+      {/* TAB 2: AI SCANNER */}
       {activeTab === 'ai' && (
         <div className="space-y-6">
-          <div className="bg-amber-50/60 border border-amber-200 rounded-2xl p-5 text-xs text-amber-900 space-y-2">
-            <h3 className="font-bold flex items-center gap-1.5 text-sm text-amber-950">
-              <Sparkles className="w-4 h-4 text-amber-600" /> স্লিপ/রিসিট স্ক্যান করে অটো ম্যাচিং নির্দেশনা
-            </h3>
-            <p>
-              ব্যাংকের জমার স্লিপ বা কাগজের রিসিটের ছবি/পিডিএফ আপলোড করুন। Gemini AI স্বয়ংক্রিয়ভাবে ফোন নম্বর ও ব্যাংক কোড মিলিয়ে পেন্ডিং কালেকশন চিহ্নিত করবে।
-            </p>
-          </div>
+          <div className="bg-white dark:bg-slate-900 p-8 rounded-3xl border border-slate-100 dark:border-slate-800 shadow-sm text-center space-y-4">
+            <div className="w-16 h-16 bg-clay-50 dark:bg-slate-800 text-clay-500 dark:text-clay-400 rounded-2xl flex items-center justify-center mx-auto shadow-inner">
+              <Upload className="w-8 h-8" />
+            </div>
+            
+            <div>
+              <h3 className="font-bold text-slate-800 dark:text-slate-100 text-lg">{t('settlement.aiDropzone')}</h3>
+              <p className="text-xs text-slate-400 dark:text-slate-500 max-w-sm mx-auto mt-1">
+                {i18n.language === 'bn' ? 'Gemini AI ছবি থেকে নাম, ফোন, টাকা এবং MR নম্বর স্বয়ংক্রিয়ভাবে মেলাবে।' : 'Gemini AI matches names, phone numbers, amounts, and MR numbers from receipt images.'}
+              </p>
+            </div>
 
-          <form onSubmit={handleAiFileUpload} className="bg-white p-6 rounded-2xl border border-slate-100 shadow-sm space-y-4">
-            <div className="flex flex-col sm:flex-row items-center gap-4">
+            <div className="max-w-xs mx-auto">
               <input
                 type="file"
                 accept="image/*,application/pdf"
-                onChange={(e) => setAiFile(e.target.files[0])}
-                className="block w-full text-xs text-slate-500 file:mr-4 file:py-2.5 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-clay-50 file:text-clay-700 hover:file:bg-clay-100"
+                onChange={handleFileChange}
+                className="w-full text-xs text-slate-500 file:mr-4 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-clay-50 dark:file:bg-slate-800 file:text-clay-600 dark:file:text-clay-400 hover:file:bg-clay-100 cursor-pointer"
               />
-              <button
-                type="submit"
-                disabled={!aiFile || aiExtracting}
-                className="w-full sm:w-auto px-6 py-2.5 bg-clay-500 hover:bg-clay-600 text-white rounded-xl text-xs font-bold shadow transition disabled:opacity-50 shrink-0 flex items-center justify-center gap-2"
-              >
-                {aiExtracting ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Upload className="w-4 h-4" />}
-                {aiExtracting ? 'স্ক্যান করা হচ্ছে...' : 'রিসিট স্ক্যান করুন'}
-              </button>
             </div>
-          </form>
 
-          {/* AI Results View */}
+            <button
+              disabled={!aiFile || aiExtracting}
+              onClick={handleAiExtract}
+              className="px-6 py-3 bg-clay-500 hover:bg-clay-600 disabled:opacity-50 text-white font-bold rounded-2xl text-xs shadow-lg transition flex items-center justify-center gap-2 mx-auto"
+            >
+              {aiExtracting ? (
+                <>
+                  <RefreshCw className="w-4 h-4 animate-spin" />
+                  {t('settlement.extracting')}
+                </>
+              ) : (
+                <>
+                  <Sparkles className="w-4 h-4" />
+                  {t('settlement.extractButton')}
+                </>
+              )}
+            </button>
+          </div>
+
+          {/* AI Result View */}
           {aiResult && (
-            <div className="space-y-6">
-              {/* Matched */}
-              <div className="space-y-3">
-                <h3 className="font-bold text-slate-800 text-sm flex items-center gap-2">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-600" /> নিখুঁত মিলে যাওয়া রেকর্ড ({aiResult.totalMatched})
+            <div className="bg-white dark:bg-slate-900 p-6 rounded-3xl border border-slate-100 dark:border-slate-800 shadow-sm space-y-6">
+              <div className="flex justify-between items-center">
+                <h3 className="font-bold text-slate-800 dark:text-slate-100 text-base flex items-center gap-2">
+                  <Sparkles className="w-5 h-5 text-amber-500" />
+                  {i18n.language === 'bn' ? 'AI বিশ্লেষণ ফলাফল:' : 'AI Scan Result:'}
                 </h3>
-                {aiResult.matched.length === 0 ? (
-                  <div className="text-xs text-slate-400 italic bg-white p-4 rounded-xl border border-slate-100">
-                    কোনো রিকর্ড সরাসরি মেলেনি।
-                  </div>
-                ) : (
-                  <div className="bg-white border border-slate-100 rounded-2xl overflow-hidden divide-y divide-slate-100">
-                    {aiResult.matched.map((item, idx) => (
-                      <div key={idx} className="p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs">
-                        <div>
-                          <p className="font-bold text-slate-800">{item.donorName} ({item.bankCode})</p>
-                          <p className="text-slate-500">ফোন: {item.phone} | পরিমাণ: ৳{item.amount}</p>
-                          <p className="text-[11px] text-amber-700 mt-0.5">রিসিট এ তথ্য: {item.extractedName} ({item.extractedPhone})</p>
-                        </div>
-                        <div className="flex items-center gap-2">
-                          <input
-                            type="text"
-                            value={mrInputs[item.collectionId] || ''}
-                            onChange={(e) => handleMrChange(item.collectionId, e.target.value)}
-                            className="px-3 py-1.5 border border-slate-300 rounded-xl text-xs font-mono font-bold text-slate-800"
-                            placeholder="MR No."
-                          />
-                          <button
-                            onClick={() => handleSingleSettle(item.collectionId)}
-                            className="px-3 py-1.5 bg-emerald-600 text-white font-bold rounded-xl text-xs"
-                          >
-                            সেভ
-                          </button>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
+                
+                {aiResult.matchedCollections && aiResult.matchedCollections.length > 0 && (
+                  <button
+                    onClick={applyMatchedMRs}
+                    className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl text-xs shadow"
+                  >
+                    {t('settlement.applyMatched')} ({formatNumber(aiResult.matchedCollections.length)})
+                  </button>
                 )}
               </div>
 
-              {/* Unmatched */}
-              {aiResult.unmatched && aiResult.unmatched.length > 0 && (
-                <div className="space-y-3">
-                  <h3 className="font-bold text-slate-800 text-sm flex items-center gap-2">
-                    <AlertCircle className="w-4 h-4 text-amber-600" /> অমিল বা অস্পষ্ট রিকর্ড ({aiResult.totalUnmatched})
-                  </h3>
-                  <div className="bg-white border border-slate-100 rounded-2xl p-4 space-y-2 text-xs">
-                    {aiResult.unmatched.map((u, i) => (
-                      <div key={i} className="p-2.5 bg-slate-50 rounded-xl flex justify-between items-center text-slate-600">
-                        <span>নাম: {u.extractedName || 'অজানা'} | ফোন: {u.extractedPhone || 'N/A'} | পরিমাণ: ৳{u.extractedAmount}</span>
-                        <span className="text-[10px] text-rose-600 font-bold">ম্যাচ হয়নি</span>
-                      </div>
-                    ))}
-                  </div>
+              {/* Matched Table */}
+              <div className="space-y-2">
+                <h4 className="text-xs font-bold text-emerald-700 dark:text-emerald-400 uppercase tracking-wider">
+                  {i18n.language === 'bn' ? 'সফলভাবে মিলে যাওয়া রিকোয়েস্ট:' : 'Matched Collections:'} ({formatNumber(aiResult.matchedCollections?.length || 0)})
+                </h4>
+                <div className="border border-emerald-100 dark:border-emerald-950 rounded-2xl overflow-hidden">
+                  <table className="w-full text-left border-collapse text-xs">
+                    <thead>
+                      <tr className="bg-emerald-50/50 dark:bg-emerald-950/30 text-emerald-800 dark:text-emerald-300 font-bold border-b border-emerald-100 dark:border-emerald-900">
+                        <th className="p-3">Matched Donor / Bank</th>
+                        <th className="p-3">Amount</th>
+                        <th className="p-3">Extracted MR</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-emerald-50 dark:divide-emerald-950/50">
+                      {aiResult.matchedCollections?.map((item, idx) => (
+                        <tr key={idx}>
+                          <td className="p-3 font-semibold text-slate-800 dark:text-slate-100">{item.name} ({item.phone})</td>
+                          <td className="p-3 font-bold text-clay-600 dark:text-clay-400">৳{formatNumber(item.amount)}</td>
+                          <td className="p-3 font-mono font-bold text-emerald-700 dark:text-emerald-400">{item.extractedMRNumber}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
                 </div>
-              )}
+              </div>
             </div>
           )}
         </div>

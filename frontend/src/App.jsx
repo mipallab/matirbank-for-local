@@ -1,5 +1,7 @@
 import React from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import './i18n/config.js';
+import { ThemeProvider } from './context/ThemeContext.jsx';
 import { AuthProvider, useAuth } from './context/AuthContext.jsx';
 import { SocketProvider } from './context/SocketContext.jsx';
 import Layout from './components/Layout.jsx';
@@ -69,122 +71,124 @@ const RootRedirect = () => {
 
 export default function App() {
   return (
-    <BrowserRouter>
-      <AuthProvider>
-        <SocketProvider>
-          <Routes>
-            {/* Public routes */}
-            <Route path="/login" element={<Login />} />
-            <Route path="/register" element={<Register />} />
+    <ThemeProvider>
+      <BrowserRouter>
+        <AuthProvider>
+          <SocketProvider>
+            <Routes>
+              {/* Public routes */}
+              <Route path="/login" element={<Login />} />
+              <Route path="/register" element={<Register />} />
 
-            {/* Protected routes */}
-            <Route path="/" element={<RootRedirect />} />
-            
-            <Route
-              path="/dashboard/donor"
-              element={
-                <ProtectedRoute>
-                  <RoleRoute allowedRoles={['donor', 'team_leader', 'team_leader_head']}>
-                    <DonorDashboard />
-                  </RoleRoute>
-                </ProtectedRoute>
-              }
-            />
-            
-            <Route
-              path="/dashboard/leader"
-              element={
-                <ProtectedRoute>
-                  <RoleRoute allowedRoles={['team_leader', 'team_leader_head']}>
-                    <LeaderDashboard />
-                  </RoleRoute>
-                </ProtectedRoute>
-              }
-            />
-            
-            <Route
-              path="/dashboard/head"
-              element={
-                <ProtectedRoute>
-                  <RoleRoute allowedRoles={['team_leader_head']}>
-                    <HeadDashboard />
-                  </RoleRoute>
-                </ProtectedRoute>
-              }
-            />
+              {/* Protected routes */}
+              <Route path="/" element={<RootRedirect />} />
+              
+              <Route
+                path="/dashboard/donor"
+                element={
+                  <ProtectedRoute>
+                    <RoleRoute allowedRoles={['donor', 'team_leader', 'team_leader_head']}>
+                      <DonorDashboard />
+                    </RoleRoute>
+                  </ProtectedRoute>
+                }
+              />
+              
+              <Route
+                path="/dashboard/leader"
+                element={
+                  <ProtectedRoute>
+                    <RoleRoute allowedRoles={['team_leader', 'team_leader_head']}>
+                      <LeaderDashboard />
+                    </RoleRoute>
+                  </ProtectedRoute>
+                }
+              />
+              
+              <Route
+                path="/dashboard/head"
+                element={
+                  <ProtectedRoute>
+                    <RoleRoute allowedRoles={['team_leader_head']}>
+                      <HeadDashboard />
+                    </RoleRoute>
+                  </ProtectedRoute>
+                }
+              />
 
-            <Route
-              path="/banks/new"
-              element={
-                <ProtectedRoute>
-                  <RoleRoute allowedRoles={['donor', 'team_leader', 'team_leader_head']}>
-                    <NewBank />
-                  </RoleRoute>
-                </ProtectedRoute>
-              }
-            />
+              <Route
+                path="/banks/new"
+                element={
+                  <ProtectedRoute>
+                    <RoleRoute allowedRoles={['donor', 'team_leader', 'team_leader_head']}>
+                      <NewBank />
+                    </RoleRoute>
+                  </ProtectedRoute>
+                }
+              />
 
-            <Route
-              path="/banks/:id"
-              element={
-                <ProtectedRoute>
-                  <BankDetails />
-                </ProtectedRoute>
-              }
-            />
+              <Route
+                path="/banks/:id"
+                element={
+                  <ProtectedRoute>
+                    <BankDetails />
+                  </ProtectedRoute>
+                }
+              />
 
-            <Route
-              path="/banks/:id/collect"
-              element={
-                <ProtectedRoute>
-                  <RoleRoute allowedRoles={['donor', 'team_leader', 'team_leader_head']}>
-                    <CollectionEntry />
-                  </RoleRoute>
-                </ProtectedRoute>
-              }
-            />
+              <Route
+                path="/banks/:id/collect"
+                element={
+                  <ProtectedRoute>
+                    <RoleRoute allowedRoles={['donor', 'team_leader', 'team_leader_head']}>
+                      <CollectionEntry />
+                    </RoleRoute>
+                  </ProtectedRoute>
+                }
+              />
 
-            <Route
-              path="/users"
-              element={
-                <ProtectedRoute>
-                  <RoleRoute allowedRoles={['team_leader_head']}>
-                    <UserManagement />
-                  </RoleRoute>
-                </ProtectedRoute>
-              }
-            />
+              <Route
+                path="/users"
+                element={
+                  <ProtectedRoute>
+                    <RoleRoute allowedRoles={['team_leader_head']}>
+                      <UserManagement />
+                    </RoleRoute>
+                  </ProtectedRoute>
+                }
+              />
 
-            <Route
-              path="/settlement/admin"
-              element={
-                <ProtectedRoute>
-                  <RoleRoute allowedRoles={['team_leader_head']}>
-                    <AdminSettlement />
-                  </RoleRoute>
-                </ProtectedRoute>
-              }
-            />
+              <Route
+                path="/settlement/admin"
+                element={
+                  <ProtectedRoute>
+                    <RoleRoute allowedRoles={['team_leader_head']}>
+                      <AdminSettlement />
+                    </RoleRoute>
+                  </ProtectedRoute>
+                }
+              />
 
-            <Route
-              path="/settlement/team-leader"
-              element={
-                <ProtectedRoute>
-                  <RoleRoute allowedRoles={['team_leader', 'team_leader_head']}>
-                    <TeamLeaderSettlement />
-                  </RoleRoute>
-                </ProtectedRoute>
-              }
-            />
+              <Route
+                path="/settlement/team-leader"
+                element={
+                  <ProtectedRoute>
+                    <RoleRoute allowedRoles={['team_leader', 'team_leader_head']}>
+                      <TeamLeaderSettlement />
+                    </RoleRoute>
+                  </ProtectedRoute>
+                }
+              />
 
-            {/* Catch-all redirect */}
-            <Route path="*" element={<Navigate to="/" replace />} />
-          </Routes>
+              {/* Catch-all redirect */}
+              <Route path="*" element={<Navigate to="/" replace />} />
+            </Routes>
 
-          {/* Global Admin AI Chat for team_leader_head */}
-          <AdminAIChat />
-        </SocketProvider>
-      </AuthProvider>
-    </BrowserRouter>
+            {/* Global Admin AI Chat for team_leader_head */}
+            <AdminAIChat />
+          </SocketProvider>
+        </AuthProvider>
+      </BrowserRouter>
+    </ThemeProvider>
   );
 }
