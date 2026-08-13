@@ -5,7 +5,12 @@ const notificationSchema = new mongoose.Schema(
     bankId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'Bank',
-      required: true,
+      default: null, // Nullable — some notifications are collection-level, not bank-level
+    },
+    collectionId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Collection',
+      default: null, // Link notifications to specific collections for reminder types
     },
     recipientUserId: {
       type: mongoose.Schema.Types.ObjectId,
@@ -16,6 +21,11 @@ const notificationSchema = new mongoose.Schema(
       type: String,
       enum: ['email', 'push'],
       required: true,
+    },
+    reminderType: {
+      type: String,
+      enum: ['bank_overdue', 'tl_handover', 'admin_settlement', 'settlement_confirmed', 'referral'],
+      default: null, // Categorize notification type
     },
     message: {
       type: String,

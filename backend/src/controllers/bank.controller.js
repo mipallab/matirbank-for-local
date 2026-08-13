@@ -25,6 +25,7 @@ export const getBanks = async (req, res) => {
     const banks = await Bank.find(query)
       .populate('referredBy', 'name email phone')
       .populate('managedByTeamLeader', 'name email phone')
+      .populate('previousBankId', 'bankCode status lastCollectionDate')
       .sort({ createdAt: -1 });
 
     res.json(banks);
@@ -38,7 +39,8 @@ export const getBankById = async (req, res) => {
     // req.bank is already loaded and verified by checkBankAccess middleware
     const bank = await Bank.findById(req.params.id)
       .populate('referredBy', 'name email phone')
-      .populate('managedByTeamLeader', 'name email phone');
+      .populate('managedByTeamLeader', 'name email phone')
+      .populate('previousBankId', 'bankCode status lastCollectionDate');
     
     if (!bank) {
       return res.status(404).json({ message: 'Bank not found' });
@@ -51,9 +53,20 @@ export const getBankById = async (req, res) => {
 };
 
 export const createBank = async (req, res) => {
-  const { ownerName, ownerPhone, ownerEmail, assignedDate, referredBy, managedByTeamLeader } = req.body;
+  const { ownerName, ownerPhone, ownerEmail, assignedDate, referredBy, managedByTeamLeader, bankCode } = req.body;
 
   try {
+    // bankCode is required
+    if (!bankCode || !bankCode.trim()) {
+      return res.status(400).json({ message: 'ব্যাংক কোড আবশ্যক।' });
+    }
+
+    // Validate bankCode uniqueness before hitting DB constraint
+    const existingCode = await Bank.findOne({ bankCode: bankCode.trim() });
+    if (existingCode) {
+      return res.status(400).json({ message: 'এই ব্যাংক কোড আগে থেকে ব্যবহৃত হয়েছে। অনুগ্রহ করে একটি ইউনিক কোড ব্যবহার করুন।' });
+    }
+
     let finalManagedBy = managedByTeamLeader;
     let finalReferredBy = referredBy;
 
@@ -87,7 +100,24 @@ export const createBank = async (req, res) => {
       return res.status(400).json({ message: 'managedByTeamLeader is required.' });
     }
 
+    // Check for previous bank by same donor (cycle restart logic)
+    let previousBankId = null;
+    if (ownerPhone || ownerEmail) {
+      const previousBank = await Bank.findOne({
+        $or: [
+          ...(ownerPhone ? [{ ownerPhone: ownerPhone.trim() }] : []),
+          ...(ownerEmail ? [{ ownerEmail: ownerEmail.trim().toLowerCase() }] : []),
+        ],
+        status: 'collected', // Only link to completed banks
+      }).sort({ createdAt: -1 });
+
+      if (previousBank) {
+        previousBankId = previousBank._id;
+      }
+    }
+
     const newBank = await Bank.create({
+      bankCode: bankCode.trim(),
       ownerName,
       ownerPhone,
       ownerEmail,
@@ -95,15 +125,49 @@ export const createBank = async (req, res) => {
       managedByTeamLeader: finalManagedBy,
       assignedDate: assignedDate || Date.now(),
       status: 'active',
+      previousBankId,
     });
 
     const populatedBank = await Bank.findById(newBank._id)
       .populate('referredBy', 'name email phone')
-      .populate('managedByTeamLeader', 'name email phone');
+      .populate('managedByTeamLeader', 'name email phone')
+      .populate('previousBankId', 'bankCode status lastCollectionDate');
 
     res.status(201).json(populatedBank);
   } catch (error) {
+    // Handle unique constraint violation from DB level as fallback
+    if (error.code === 11000 && error.keyPattern?.bankCode) {
+      return res.status(400).json({ message: 'এই ব্যাংক কোড আগে থেকে ব্যবহৃত হয়েছে।' });
+    }
     res.status(500).json({ message: 'Error creating bank', error: error.message });
+  }
+};
+
+/**
+ * Search for prior banks by donor phone or email — for repeat-donor lookup on the New Bank form.
+ */
+export const searchDonorBanks = async (req, res) => {
+  const { q } = req.query;
+
+  if (!q || !q.trim()) {
+    return res.status(400).json({ message: 'Search query is required.' });
+  }
+
+  try {
+    const query = q.trim().toLowerCase();
+    const banks = await Bank.find({
+      $or: [
+        { ownerPhone: { $regex: query, $options: 'i' } },
+        { ownerEmail: { $regex: query, $options: 'i' } },
+      ],
+    })
+      .select('bankCode ownerName ownerPhone ownerEmail status assignedDate lastCollectionDate')
+      .sort({ createdAt: -1 })
+      .limit(20);
+
+    res.json(banks);
+  } catch (error) {
+    res.status(500).json({ message: 'Error searching donor banks', error: error.message });
   }
 };
 
@@ -152,7 +216,8 @@ export const updateBank = async (req, res) => {
 
     const updatedBank = await Bank.findById(bank._id)
       .populate('referredBy', 'name email phone')
-      .populate('managedByTeamLeader', 'name email phone');
+      .populate('managedByTeamLeader', 'name email phone')
+      .populate('previousBankId', 'bankCode status lastCollectionDate');
 
     res.json(updatedBank);
   } catch (error) {

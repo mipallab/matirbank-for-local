@@ -1,10 +1,12 @@
 import React from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.jsx';
-import { Coins, LogOut, User as UserIcon, Shield } from 'lucide-react';
+import { useSocket } from '../context/SocketContext.jsx';
+import { Coins, LogOut, User as UserIcon, Shield, Radio } from 'lucide-react';
 
 export default function Navbar() {
   const { user, logout } = useAuth();
+  const { connectionStatus } = useSocket();
   const navigate = useNavigate();
 
   const handleLogout = () => {
@@ -13,6 +15,14 @@ export default function Navbar() {
   };
 
   if (!user) return null;
+
+  const statusConfig = {
+    connected: { color: 'bg-emerald-500', text: 'অনলাইন', textClass: 'text-emerald-700 bg-emerald-50 border-emerald-200' },
+    connecting: { color: 'bg-amber-500 animate-ping', text: 'সংযোগ হচ্ছে...', textClass: 'text-amber-700 bg-amber-50 border-amber-200' },
+    disconnected: { color: 'bg-rose-500', text: 'অফলাইন', textClass: 'text-rose-700 bg-rose-50 border-rose-200' },
+  };
+
+  const status = statusConfig[connectionStatus] || statusConfig.disconnected;
 
   const roleLabels = {
     donor: 'দাতা',
@@ -43,6 +53,12 @@ export default function Navbar() {
           </div>
 
           <div className="flex items-center gap-3">
+            {/* Live Socket Status Dot */}
+            <div className={`hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold border ${status.textClass}`}>
+              <span className={`w-2 h-2 rounded-full ${status.color}`}></span>
+              <span>{status.text}</span>
+            </div>
+
             {/* User Profile Card */}
             <div className="flex items-center gap-3 px-3 py-1.5 rounded-xl bg-slate-50 border border-slate-100">
               <div className="w-8 h-8 rounded-lg bg-clay-100 text-clay-700 flex items-center justify-center font-bold text-sm">
@@ -56,6 +72,17 @@ export default function Navbar() {
                 </span>
               </div>
             </div>
+
+            {/* Settlement Link */}
+            {(user.role === 'team_leader_head' || user.role === 'team_leader') && (
+              <Link
+                to={user.role === 'team_leader_head' ? '/settlement/admin' : '/settlement/team-leader'}
+                className="px-3 py-1.5 text-xs font-bold text-slate-600 hover:text-clay-600 hover:bg-clay-50 rounded-xl border border-slate-200 flex items-center gap-1.5 transition"
+              >
+                <Shield className="w-4 h-4 text-emerald-600" />
+                <span>নিষ্পত্তি</span>
+              </Link>
+            )}
 
             {/* Admin Users Link */}
             {user.role === 'team_leader_head' && (

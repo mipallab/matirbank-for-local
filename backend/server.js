@@ -1,8 +1,10 @@
+import http from 'http';
 import mongoose from 'mongoose';
 import dotenv from 'dotenv';
 import app from './src/app.js';
 import User from './src/models/User.js';
-import { scheduleCronJob } from './src/tasks/notification.task.js';
+import { scheduleCronJob, schedule3HourlyReminders } from './src/tasks/notification.task.js';
+import { initSocket } from './src/config/socket.js';
 
 // Load Env variables
 dotenv.config();
@@ -42,6 +44,12 @@ const seedDefaultAdmin = async () => {
   }
 };
 
+// Create HTTP server wrapping Express app
+const server = http.createServer(app);
+
+// Initialize Socket.IO
+initSocket(server);
+
 // Database Connection
 mongoose
   .connect(MONGODB_URI)
@@ -51,11 +59,12 @@ mongoose
     // Seed default admin
     await seedDefaultAdmin();
 
-    // Start Cron task
+    // Start Cron tasks
     scheduleCronJob();
+    schedule3HourlyReminders();
 
-    // Start listening
-    app.listen(PORT, () => {
+    // Start listening on http.Server
+    server.listen(PORT, () => {
       console.log(`Server is listening on port ${PORT} in ${process.env.NODE_ENV || 'development'} mode.`);
     });
   })

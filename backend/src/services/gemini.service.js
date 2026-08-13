@@ -12,62 +12,6 @@ const fileToGenerativePart = (filePath, mimeType) => {
 };
 
 /**
- * Extract currency denominations from cash photo using Gemini Flash
- * @param {string} filePath 
- * @param {string} mimeType 
- * @returns {Promise<object>} Denomination JSON
- */
-export const extractDenominations = async (filePath, mimeType) => {
-  if (!process.env.GEMINI_API_KEY) {
-    console.warn('GEMINI_API_KEY is not defined. Returning fallback manual structure.');
-    return getMockDenominationsFallback('manual');
-  }
-
-  try {
-    const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
-    const model = genAI.getGenerativeModel({
-      model: 'gemini-3.5-flash',
-      generationConfig: {
-        responseMimeType: 'application/json',
-      },
-    });
-
-    const filePart = fileToGenerativePart(filePath, mimeType);
-    const prompt = `
-      Analyze this image of Bangladesh Currency notes/coins and estimate the count of each denomination. 
-      Identify coins, 5 Taka (tk5), 10 Taka (tk10), 20 Taka (tk20), 50 Taka (tk50), 100 Taka (tk100), 500 Taka (tk500), and 1000 Taka (tk1000).
-      Return a JSON object matching this schema:
-      {
-        "denominations": {
-          "coin": { "count": Number, "total": Number },
-          "tk5": { "count": Number, "total": Number },
-          "tk10": { "count": Number, "total": Number },
-          "tk20": { "count": Number, "total": Number },
-          "tk50": { "count": Number, "total": Number },
-          "tk100": { "count": Number, "total": Number },
-          "tk500": { "count": Number, "total": Number },
-          "tk1000": { "count": Number, "total": Number }
-        },
-        "tornNoteAmount": Number,
-        "invalidNoteAmount": Number,
-        "confidence": "high" | "medium" | "low"
-      }
-      If the bills are scattered and clear, confidence is "high". If there are overlaps, folded bills or shadows, confidence is "medium". If it is highly cluttered or unclear, confidence is "low".
-      Only return valid JSON matching this schema. No markdown formatting, no code block backticks.
-    `;
-
-    const result = await model.generateContent([prompt, filePart]);
-
-    const responseText = result.response.text();
-    return JSON.parse(responseText);
-  } catch (error) {
-    console.error('Gemini extraction error:', error);
-    // Return fallback manual structure so the application doesn't fail
-    return getMockDenominationsFallback('low');
-  }
-};
-
-/**
  * Extract donor profile info from document photo or scan
  * @param {string} filePath 
  * @param {string} mimeType 
@@ -82,7 +26,7 @@ export const extractDonorInfo = async (filePath, mimeType) => {
   try {
     const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
     const model = genAI.getGenerativeModel({
-      model: 'gemini-3.5-flash',
+      model: 'gemini-2.5-flash',
       generationConfig: {
         responseMimeType: 'application/json',
       },
@@ -112,20 +56,73 @@ export const extractDonorInfo = async (filePath, mimeType) => {
   }
 };
 
-const getMockDenominationsFallback = (confidence) => {
-  return {
-    denominations: {
-      coin: { count: 0, total: 0 },
-      tk5: { count: 0, total: 0 },
-      tk10: { count: 0, total: 0 },
-      tk20: { count: 0, total: 0 },
-      tk50: { count: 0, total: 0 },
-      tk100: { count: 0, total: 0 },
-      tk500: { count: 0, total: 0 },
-      tk1000: { count: 0, total: 0 },
-    },
-    tornNoteAmount: 0,
-    invalidNoteAmount: 0,
-    confidence: confidence,
-  };
+/**
+ * Extract bank deposit receipt data for MR No. matching (Phase 2)
+ * @param {string} filePath
+ * @param {string} mimeType
+ * @returns {Promise<object>} Array of extracted entries
+ */
+export const extractReceiptData = async (filePath, mimeType) => {
+  if (!process.env.GEMINI_API_KEY) {
+    console.warn('GEMINI_API_KEY is not defined. Returning empty array.');
+    return { entries: [], confidence: 'manual' };
+  }
+
+  try {
+    const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
+    const model = genAI.getGenerativeModel({
+      model: 'gemini-2.5-flash',
+      generationConfig: {
+        responseMimeType: 'application/json',
+      },
+    });
+
+    const filePart = fileToGenerativePart(filePath, mimeType);
+    const prompt = `
+      Analyze this bank deposit receipt/slip image or PDF. It may contain 1 to hundreds of entries in tabular form.
+      Extract ALL entries into a JSON array. For each entry, extract:
+      - name: String (donor/depositor name, Bengali or English)
+      - phone: String (phone number, usually starting with +880 or 01, formatted cleanly)
+      - amount: Number (deposit amount in Taka)
+      - bankCode: String (bank code/ID if visible per row)
+      - mrNumber: String (MR number if visible per row, or empty string)
+      
+      If there is a single shared MR number for the entire batch (not per-row), include it as receiptMrNumber.
+      
+      Return a JSON object matching this schema:
+      {
+        "entries": [
+          { "name": String, "phone": String, "amount": Number, "bankCode": String, "mrNumber": String }
+        ],
+        "receiptMrNumber": String (shared MR number for whole batch, or empty string),
+        "confidence": "high" | "medium" | "low"
+      }
+      Only return valid JSON. No markdown formatting, no code block backticks.
+    `;
+
+    const result = await model.generateContent([prompt, filePart]);
+    const responseText = result.response.text();
+    const parsed = JSON.parse(responseText);
+
+    // Sanitize: ensure all fields exist and are correct types
+    const sanitizedEntries = (parsed.entries || []).map(entry => ({
+      name: String(entry.name || '').trim(),
+      phone: String(entry.phone || '').trim(),
+      amount: Number(entry.amount) || 0,
+      bankCode: String(entry.bankCode || '').trim(),
+      mrNumber: String(entry.mrNumber || '').trim(),
+    }));
+
+    return {
+      entries: sanitizedEntries,
+      receiptMrNumber: String(parsed.receiptMrNumber || '').trim(),
+      confidence: parsed.confidence || 'low',
+    };
+  } catch (error) {
+    console.error('Gemini receipt extraction error:', error);
+    return { entries: [], receiptMrNumber: '', confidence: 'low' };
+  }
 };
+
+// Export the helper for use by chat/admin tools
+export { fileToGenerativePart };

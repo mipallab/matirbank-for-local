@@ -201,3 +201,145 @@ export const scheduleCronJob = () => {
   });
   console.log('[CRON] Scheduled daily notification job at 21:00 (Asia/Dhaka)');
 };
+
+import { REMINDER_INTERVAL_HOURS } from '../config/constants.js';
+import Collection from '../models/Collection.js';
+
+/**
+ * Type A (TL Handover Reminder)
+ * Triggers for collections in 'approved_by_tl'.
+ * Check: tlReviewedAt must be at least REMINDER_INTERVAL_HOURS old.
+ * Check: lastTLHandoverReminderAt must be null OR >= REMINDER_INTERVAL_HOURS ago.
+ * Sends email/push to managing Team Leader.
+ */
+export const sendTLHandoverReminders = async () => {
+  console.log('[CRON] Checking Type A (TL Handover) reminders...');
+  try {
+    const intervalMs = REMINDER_INTERVAL_HOURS * 60 * 60 * 1000;
+    const now = new Date();
+    const thresholdDate = new Date(now.getTime() - intervalMs);
+
+    const pendingHandovers = await Collection.find({
+      status: 'approved_by_tl',
+      tlReviewedAt: { $lte: thresholdDate },
+      $or: [
+        { lastTLHandoverReminderAt: null },
+        { lastTLHandoverReminderAt: { $lte: thresholdDate } },
+      ],
+    }).populate({
+      path: 'bankId',
+      populate: { path: 'managedByTeamLeader' },
+    });
+
+    console.log(`[CRON] Found ${pendingHandovers.length} collections needing TL Handover reminders.`);
+
+    for (const col of pendingHandovers) {
+      const tl = col.bankId?.managedByTeamLeader;
+      if (!tl) continue;
+
+      const message = `অনুমোদিত কালেকশন (ব্যাংক: ${col.bankCode}, ৳${col.grandTotal}) এডমিনের কাছে হস্তান্তর জমার অপেক্ষায় আছে।`;
+
+      if (tl.email) {
+        await sendEmail({
+          to: tl.email,
+          subject: 'মাটির ব্যাংক - হ্যান্ডওভার তাগিদ',
+          text: message,
+        });
+      }
+
+      if (tl.fcmToken) {
+        await sendPushNotification(tl.fcmToken, {
+          title: 'হ্যান্ডওভার জমার তাগিদ',
+          body: message,
+          data: { collectionId: col._id.toString() },
+        });
+      }
+
+      col.lastTLHandoverReminderAt = now;
+      await col.save();
+    }
+  } catch (error) {
+    console.error('[CRON] Error sending TL handover reminders:', error);
+  }
+};
+
+/**
+ * Type B (Settlement Reminder)
+ * Triggers ONLY for collections in 'pending_admin_settlement' WHERE donorSettlementDeadline is PASSED and mrNumber is null.
+ * Check: lastSettlementReminderAt must be null OR >= REMINDER_INTERVAL_HOURS ago.
+ * Sends to BOTH Admin (team_leader_head) and managing Team Leader.
+ */
+export const sendSettlementReminders = async () => {
+  console.log('[CRON] Checking Type B (Settlement) reminders...');
+  try {
+    const intervalMs = REMINDER_INTERVAL_HOURS * 60 * 60 * 1000;
+    const now = new Date();
+    const thresholdDate = new Date(now.getTime() - intervalMs);
+
+    const overdueSettlements = await Collection.find({
+      status: 'pending_admin_settlement',
+      mrNumber: null,
+      donorSettlementDeadline: { $lt: now },
+      $or: [
+        { lastSettlementReminderAt: null },
+        { lastSettlementReminderAt: { $lte: thresholdDate } },
+      ],
+    }).populate({
+      path: 'bankId',
+      populate: { path: 'managedByTeamLeader' },
+    });
+
+    console.log(`[CRON] Found ${overdueSettlements.length} overdue collections needing Settlement reminders.`);
+
+    if (overdueSettlements.length === 0) return;
+
+    // Find all head admins
+    const headAdmins = await User.find({ role: 'team_leader_head' });
+
+    for (const col of overdueSettlements) {
+      const tl = col.bankId?.managedByTeamLeader;
+      const message = `ডেডলাইন শেষ! কালেকশনটি (ব্যাংক: ${col.bankCode}, ৳${col.grandTotal}) এখনও নিষ্পত্তি করা হয়নি (MR No খালি)।`;
+
+      // 1. Send to TL
+      if (tl) {
+        if (tl.email) {
+          await sendEmail({ to: tl.email, subject: 'মাটির ব্যাংক - নিষ্পত্তি তাগিদ (ওভারডিউ)', text: message });
+        }
+        if (tl.fcmToken) {
+          await sendPushNotification(tl.fcmToken, { title: 'নিষ্পত্তি ডেডলাইন সমাপ্ত', body: message });
+        }
+      }
+
+      // 2. Send to all Head Admins
+      for (const admin of headAdmins) {
+        if (admin.email) {
+          await sendEmail({ to: admin.email, subject: 'মাটির ব্যাংক - অপূর্ণ নিষ্পত্তি অ্যালার্ট', text: message });
+        }
+        if (admin.fcmToken) {
+          await sendPushNotification(admin.fcmToken, { title: 'অপূর্ণ নিষ্পত্তি অ্যালার্ট', body: message });
+        }
+      }
+
+      col.lastSettlementReminderAt = now;
+      await col.save();
+    }
+  } catch (error) {
+    console.error('[CRON] Error sending settlement reminders:', error);
+  }
+};
+
+/**
+ * Schedule 3-hourly cron job for Type A and Type B reminders
+ */
+export const schedule3HourlyReminders = () => {
+  // Cron schedule: every 3 hours -> '0 */3 * * *'
+  cron.schedule('0 */3 * * *', async () => {
+    await sendTLHandoverReminders();
+    await sendSettlementReminders();
+  }, {
+    scheduled: true,
+    timezone: 'Asia/Dhaka',
+  });
+  console.log(`[CRON] Scheduled 3-hourly reminder jobs (Interval: ${REMINDER_INTERVAL_HOURS}h)`);
+};
+

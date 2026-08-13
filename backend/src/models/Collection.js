@@ -12,6 +12,10 @@ const collectionSchema = new mongoose.Schema(
       ref: 'Bank',
       required: true,
     },
+    bankCode: {
+      type: String,
+      default: null, // Denormalized from Bank for fast display
+    },
     collectionDate: {
       type: Date,
       default: Date.now,
@@ -38,27 +42,105 @@ const collectionSchema = new mongoose.Schema(
       type: Number,
       default: 0,
     },
-    sourceImageUrl: {
-      type: String,
-      default: null, // Nullable Cloudinary URL
-    },
-    aiConfidence: {
-      type: String,
-      enum: ['high', 'medium', 'low', 'manual'],
-      default: 'manual',
-    },
-    collectedBy: {
+
+    // --- Approval Chain Fields ---
+    submittedBy: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'User',
-      required: true,
+      required: true, // The donor (or TL/admin acting on behalf) who entered the denomination counts
+    },
+    status: {
+      type: String,
+      enum: [
+        'pending_tl_approval',
+        'rejected_by_tl',
+        'approved_by_tl',
+        'pending_admin_settlement',
+        'settled_with_admin',
+      ],
+      default: 'pending_tl_approval',
+    },
+    tlReviewedBy: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'User',
+      default: null,
+    },
+    tlReviewedAt: {
+      type: Date,
+      default: null,
+    },
+    tlRejectionReason: {
+      type: String,
+      default: null,
+    },
+
+    // --- Handover Fields ---
+    handoverRequestedAt: {
+      type: Date,
+      default: null,
+    },
+    handoverAcceptedBy: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'User',
+      default: null,
+    },
+    handoverAcceptedAt: {
+      type: Date,
+      default: null,
+    },
+
+    // --- Edit Lock: prevents TL from approving while donor is editing ---
+    isBeingEdited: {
+      type: Boolean,
+      default: false,
+    },
+    editingStartedAt: {
+      type: Date,
+      default: null,
+    },
+
+    // --- Phase 2: Settlement Fields (schema added now to avoid second migration) ---
+    donorSettlementDeadline: {
+      type: Date,
+      default: null, // Set to (tlReviewedAt + SETTLEMENT_DEADLINE_DAYS) on TL approval
+    },
+    mrNumber: {
+      type: String,
+      default: null, // Set once admin finalizes settlement
+    },
+    mrApprovedBy: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'User',
+      default: null,
+    },
+    mrApprovedAt: {
+      type: Date,
+      default: null,
+    },
+
+    // --- Phase 2: Reminder idempotency timestamps ---
+    lastTLHandoverReminderAt: {
+      type: Date,
+      default: null,
+    },
+    lastSettlementReminderAt: {
+      type: Date,
+      default: null,
     },
   },
   {
-    timestamps: { createdAt: true, updatedAt: false }, // Only need createdAt for collections
+    timestamps: { createdAt: true, updatedAt: false },
   }
 );
 
+// Unique partial filter index: uniqueness only enforced when mrNumber is a non-null string
+collectionSchema.index(
+  { mrNumber: 1 },
+  { unique: true, partialFilterExpression: { mrNumber: { $type: "string" } } }
+);
+
 // Pre-save hook to calculate individual totals and grandTotal
+// grandTotal is always server-computed, never trust client value
 collectionSchema.pre('save', function (next) {
   const dens = this.denominations;
   
@@ -71,7 +153,7 @@ collectionSchema.pre('save', function (next) {
   dens.tk500.total = (dens.tk500.count || 0) * 500;
   dens.tk1000.total = (dens.tk1000.count || 0) * 1000;
   
-  // For coin, if total is not provided or 0, default to count * 1 (standard coin value representation)
+  // For coin, if total is not provided or 0, default to count * 1
   // Otherwise, retain client-sent total since coins can have mixed denominations (1, 2, 5 taka)
   if (!dens.coin.total || dens.coin.total === 0) {
     dens.coin.total = (dens.coin.count || 0) * 1;

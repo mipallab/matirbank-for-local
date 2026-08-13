@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.jsx';
-import { Coins, Lock, Mail, ArrowRight, AlertCircle } from 'lucide-react';
+import { Coins, Lock, Mail, ArrowRight, AlertCircle, ShieldCheck, UserCheck, HeartHandshake, Zap } from 'lucide-react';
 
 export default function Login() {
   const [identifier, setIdentifier] = useState('');
@@ -12,13 +12,12 @@ export default function Login() {
   const navigate = useNavigate();
 
   const handleSubmit = async (e) => {
-    e.preventDefault();
+    e?.preventDefault();
     setError('');
     setLoading(true);
 
     try {
       await login(identifier, password);
-      // Auth context will update user state, which triggers app routing
       navigate('/');
     } catch (err) {
       setError(err.message || 'লগইন ব্যর্থ হয়েছে। তথ্য যাচাই করুন।');
@@ -26,6 +25,45 @@ export default function Login() {
       setLoading(false);
     }
   };
+
+  const handleQuickSelect = async (email, pass) => {
+    setIdentifier(email);
+    setPassword(pass);
+    setError('');
+    setLoading(true);
+    try {
+      await login(email, pass);
+      navigate('/');
+    } catch (err) {
+      setError(err.message || 'লগইন ব্যর্থ হয়েছে। তথ্য যাচাই করুন।');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const demoAccounts = [
+    {
+      role: 'Admin (হেড)',
+      icon: ShieldCheck,
+      email: 'admin@matirbank.org',
+      pass: 'AdminPass123!',
+      color: 'bg-purple-50 hover:bg-purple-100 text-purple-700 border-purple-200',
+    },
+    {
+      role: 'টিম লিডার',
+      icon: UserCheck,
+      email: 'leader1@matirbank.org',
+      pass: 'Password123!',
+      color: 'bg-blue-50 hover:bg-blue-100 text-blue-700 border-blue-200',
+    },
+    {
+      role: 'ডোনোর (দাতা)',
+      icon: HeartHandshake,
+      email: 'donor1@matirbank.org',
+      pass: 'Password123!',
+      color: 'bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border-emerald-200',
+    },
+  ];
 
   return (
     <div className="min-h-screen bg-slate-50 flex items-center justify-center p-4">
@@ -35,7 +73,7 @@ export default function Login() {
         <div className="absolute -bottom-16 -left-16 w-32 h-32 bg-clay-200 rounded-full opacity-30 blur-xl"></div>
 
         {/* Brand Header */}
-        <div className="flex flex-col items-center mb-8">
+        <div className="flex flex-col items-center mb-6">
           <div className="w-14 h-14 rounded-2xl bg-clay-500 flex items-center justify-center text-white shadow-lg shadow-clay-500/20 mb-3 z-10">
             <Coins className="w-7 h-7" />
           </div>
@@ -43,8 +81,34 @@ export default function Login() {
           <p className="text-slate-400 text-xs mt-1">প্রি-সেল ডেটাবেস ও সংগ্রহ ট্র্যাকিং সিস্টেম</p>
         </div>
 
+        {/* Quick Demo Credentials Box */}
+        <div className="mb-6 p-3 bg-slate-50 rounded-xl border border-slate-200/80 z-10">
+          <div className="flex items-center gap-1.5 mb-2 text-xs font-bold uppercase tracking-wider text-slate-600">
+            <Zap className="w-3.5 h-3.5 text-amber-500 fill-amber-500" />
+            <span>কুইক টেস্ট লগইন (Quick Role Login)</span>
+          </div>
+          <div className="grid grid-cols-3 gap-2">
+            {demoAccounts.map((acc) => {
+              const Icon = acc.icon;
+              return (
+                <button
+                  key={acc.role}
+                  type="button"
+                  disabled={loading}
+                  onClick={() => handleQuickSelect(acc.email, acc.pass)}
+                  className={`p-2.5 rounded-xl border text-xs font-semibold flex flex-col items-center justify-center gap-1 transition-all duration-150 shadow-sm active:scale-95 disabled:opacity-50 ${acc.color}`}
+                  title={`${acc.email} | ${acc.pass}`}
+                >
+                  <Icon className="w-4 h-4" />
+                  <span>{acc.role}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
         {error && (
-          <div className="mb-4 p-3.5 bg-rose-50 border-l-4 border-rose-500 text-rose-800 rounded-lg text-sm flex items-start gap-2.5">
+          <div className="mb-4 p-3.5 bg-rose-50 border-l-4 border-rose-500 text-rose-800 rounded-lg text-sm flex items-start gap-2.5 z-10">
             <AlertCircle className="w-4 h-4 mt-0.5 flex-shrink-0" />
             <span>{error}</span>
           </div>
@@ -105,3 +169,4 @@ export default function Login() {
     </div>
   );
 }
+

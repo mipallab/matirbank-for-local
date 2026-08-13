@@ -131,21 +131,71 @@ export const bankAPI = {
     method: 'PATCH',
     body: JSON.stringify(bankData),
   }),
+  searchDonor: (q) => request(`/banks/search-donor?q=${encodeURIComponent(q)}`),
   getCollections: (id) => request(`/banks/${id}/collections`),
-  addCollection: (id, collectionData) => request(`/banks/${id}/collections`, {
+};
+
+export const collectionAPI = {
+  submitRequest: (collectionData) => request('/collections/request', {
     method: 'POST',
     body: JSON.stringify(collectionData),
+  }),
+  startEdit: (id) => request(`/collections/${id}/start-edit`, {
+    method: 'PATCH',
+  }),
+  update: (id, collectionData) => request(`/collections/${id}/update`, {
+    method: 'PATCH',
+    body: JSON.stringify(collectionData),
+  }),
+  getPending: () => request('/collections/pending'),
+  approve: (id, correctedData = {}) => request(`/collections/${id}/approve`, {
+    method: 'PATCH',
+    body: JSON.stringify(correctedData),
+  }),
+  reject: (id, tlRejectionReason) => request(`/collections/${id}/reject`, {
+    method: 'PATCH',
+    body: JSON.stringify({ tlRejectionReason }),
+  }),
+};
+
+export const handoverAPI = {
+  getTLLedger: () => request('/team-leader/ledger'),
+  submitHandover: (collectionIds) => request('/team-leader/handover-request', {
+    method: 'POST',
+    body: JSON.stringify({ collectionIds }),
+  }),
+  getAdminRequests: () => request('/admin/handover-requests'),
+  acceptBatch: (teamLeaderId, collectionIds) => request(`/admin/handover-requests/${teamLeaderId}/accept`, {
+    method: 'PATCH',
+    body: JSON.stringify({ collectionIds }),
+  }),
+};
+
+export const settlementAPI = {
+  getAdminView: () => request('/settlement/admin'),
+  getTeamLeaderView: () => request('/settlement/team-leader'),
+  settleOne: (collectionId, mrNumber) => request(`/settlement/${collectionId}/single`, {
+    method: 'PATCH',
+    body: JSON.stringify({ mrNumber }),
+  }),
+  bulkSettle: (settlements) => request('/settlement/bulk', {
+    method: 'POST',
+    body: JSON.stringify({ settlements }),
   }),
 };
 
 export const aiAPI = {
-  extractMoney: (formData) => request('/ai/extract-money-photo', {
-    method: 'POST',
-    body: formData,
-  }),
   extractDonorDoc: (formData) => request('/ai/extract-donor-doc', {
     method: 'POST',
     body: formData,
+  }),
+  extractReceipt: (formData) => request('/ai/extract-receipt', {
+    method: 'POST',
+    body: formData,
+  }),
+  chat: (message, conversationHistory) => request('/ai/chat', {
+    method: 'POST',
+    body: JSON.stringify({ message, conversationHistory }),
   }),
 };
 

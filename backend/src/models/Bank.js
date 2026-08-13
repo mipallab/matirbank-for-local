@@ -2,6 +2,13 @@ import mongoose from 'mongoose';
 
 const bankSchema = new mongoose.Schema(
   {
+    bankCode: {
+      type: String,
+      required: true,
+      unique: true,
+      trim: true,
+      index: true, // e.g. "MB-2026-0147" — entered manually by TL or admin
+    },
     ownerName: {
       type: String,
       required: true,
@@ -40,6 +47,11 @@ const bankSchema = new mongoose.Schema(
     lastCollectionDate: {
       type: Date,
       default: null, // Null initially if never collected
+    },
+    previousBankId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Bank',
+      default: null, // Links to the prior cycle's Bank document if this donor had a bank before
     },
   },
   {
