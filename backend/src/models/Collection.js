@@ -142,33 +142,26 @@ collectionSchema.index(
 // Pre-save hook to calculate individual totals and grandTotal
 // grandTotal is always server-computed, never trust client value
 collectionSchema.pre('save', function (next) {
+  if (!this.denominations) {
+    this.denominations = {};
+  }
   const dens = this.denominations;
-  
-  // Calculate totals for fixed denominations
-  dens.tk5.total = (dens.tk5.count || 0) * 5;
-  dens.tk10.total = (dens.tk10.count || 0) * 10;
-  dens.tk20.total = (dens.tk20.count || 0) * 20;
-  dens.tk50.total = (dens.tk50.count || 0) * 50;
-  dens.tk100.total = (dens.tk100.count || 0) * 100;
-  dens.tk500.total = (dens.tk500.count || 0) * 500;
-  dens.tk1000.total = (dens.tk1000.count || 0) * 1000;
-  
-  // For coin, if total is not provided or 0, default to count * 1
-  // Otherwise, retain client-sent total since coins can have mixed denominations (1, 2, 5 taka)
+  const multipliers = { tk5: 5, tk10: 10, tk20: 20, tk50: 50, tk100: 100, tk500: 500, tk1000: 1000 };
+
+  // Coin handling
+  if (!dens.coin) dens.coin = { count: 0, total: 0 };
   if (!dens.coin.total || dens.coin.total === 0) {
     dens.coin.total = (dens.coin.count || 0) * 1;
   }
 
-  // Compute grandTotal
-  const sumOfDenominations = 
-    (dens.coin.total || 0) +
-    (dens.tk5.total || 0) +
-    (dens.tk10.total || 0) +
-    (dens.tk20.total || 0) +
-    (dens.tk50.total || 0) +
-    (dens.tk100.total || 0) +
-    (dens.tk500.total || 0) +
-    (dens.tk1000.total || 0);
+  let sumOfDenominations = (dens.coin.total || 0);
+
+  // Note denominations
+  for (const [key, mult] of Object.entries(multipliers)) {
+    if (!dens[key]) dens[key] = { count: 0, total: 0 };
+    dens[key].total = (dens[key].count || 0) * mult;
+    sumOfDenominations += dens[key].total;
+  }
 
   this.grandTotal = sumOfDenominations + (this.tornNoteAmount || 0) + (this.invalidNoteAmount || 0);
   next();

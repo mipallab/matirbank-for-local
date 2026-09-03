@@ -89,6 +89,7 @@ export const extractReceipt = async (req, res) => {
       if (match) {
         matched.push({
           collectionId: match._id,
+          name: match.bankId.ownerName,
           donorName: match.bankId.ownerName,
           bankCode: match.bankCode,
           phone: match.bankId.ownerPhone,
@@ -99,16 +100,19 @@ export const extractReceipt = async (req, res) => {
           extractedAmount: entry.amount,
           extractedBankCode: entry.bankCode,
           mrNumber: resolvedMrNumber,
+          extractedMRNumber: resolvedMrNumber,
           matchConfidence: 'high',
         });
       } else {
         unmatched.push({
           collectionId: null,
+          name: entry.name,
           extractedName: entry.name,
           extractedPhone: entry.phone,
           extractedAmount: entry.amount,
           extractedBankCode: entry.bankCode,
           mrNumber: resolvedMrNumber,
+          extractedMRNumber: resolvedMrNumber,
           matchConfidence: 'none',
         });
       }
@@ -116,7 +120,9 @@ export const extractReceipt = async (req, res) => {
 
     res.json({
       matched,
+      matchedCollections: matched,
       unmatched,
+      unmatchedCollections: unmatched,
       receiptUrl,
       totalExtracted: extractedData.entries.length,
       totalMatched: matched.length,

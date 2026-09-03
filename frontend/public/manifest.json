@@ -1,16 +1,103 @@
 {
+  "id": "matir-bank-monoharadi-pwa",
+  "name": "মাটির ব্যাংক মনোহরদী - Matir Bank",
   "short_name": "মাটির ব্যাংক",
-  "name": "মাটির ব্যাংক মনোহরদী",
-  "icons": [
-    {
-      "src": "favicon.svg",
-      "type": "image/svg+xml",
-      "sizes": "any"
-    }
+  "description": "মাটির ব্যাংক মনোহরদী প্রি-সেল ম্যানেজমেন্ট ও অর্থ সংগ্রহ ট্র্যাকিং প্ল্যাটফর্ম",
+  "start_url": "/?source=pwa",
+  "scope": "/",
+  "display": "standalone",
+  "display_override": [
+    "window-controls-overlay",
+    "standalone",
+    "minimal-ui",
+    "browser"
   ],
-  "start_url": ".",
   "background_color": "#f8fafc",
   "theme_color": "#e17024",
-  "display": "standalone",
-  "orientation": "portrait"
+  "orientation": "any",
+  "dir": "ltr",
+  "lang": "bn",
+  "categories": [
+    "finance",
+    "productivity",
+    "utilities",
+    "business"
+  ],
+  "icons": [
+    {
+      "src": "/icons/icon-192x192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-maskable-192x192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/icons/icon-maskable-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/icons/apple-touch-icon.png",
+      "sizes": "180x180",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon.svg",
+      "sizes": "512x512",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "AI সহকারী (AI Chat)",
+      "short_name": "AI Assistant",
+      "description": "অ্যাডমিন AI স্মার্ট অ্যাসিস্ট্যান্ট",
+      "url": "/admin/ai-chat",
+      "icons": [
+        {
+          "src": "/icons/icon-192x192.png",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
+      "name": "নতুন ব্যাংক নিবন্ধন",
+      "short_name": "New Bank",
+      "description": "নতুন মাটির ব্যাংক তৈরি করুন",
+      "url": "/banks/new",
+      "icons": [
+        {
+          "src": "/icons/icon-192x192.png",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
+      "name": "ফান্ড নিষ্পত্তি (Settlement)",
+      "short_name": "Settlement",
+      "description": "অ্যাডমিন ফান্ড নিষ্পত্তি পেজ",
+      "url": "/settlement/admin",
+      "icons": [
+        {
+          "src": "/icons/icon-192x192.png",
+          "sizes": "192x192"
+        }
+      ]
+    }
+  ],
+  "prefer_related_applications": false
 }

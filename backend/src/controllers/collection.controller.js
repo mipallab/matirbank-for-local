@@ -213,25 +213,19 @@ export const approveCollection = async (req, res) => {
   const { id } = req.params;
   const { denominations, tornNoteAmount, invalidNoteAmount } = req.body;
 
-  const session = await mongoose.startSession();
-  session.startTransaction();
-
   try {
     // Load the collection to verify bank ownership
     const existing = await Collection.findById(id).populate('bankId');
     if (!existing) {
-      await session.abortTransaction();
       return res.status(404).json({ message: 'Collection not found.' });
     }
 
     // RBAC: only TL who manages this bank (or head admin)
     if (req.user.role === 'team_leader') {
       if (!existing.bankId || existing.bankId.managedByTeamLeader.toString() !== req.user._id.toString()) {
-        await session.abortTransaction();
         return res.status(403).json({ message: 'আপনি এই ব্যাংক পরিচালনা করেন না।' });
       }
     } else if (req.user.role !== 'team_leader_head') {
-      await session.abortTransaction();
       return res.status(403).json({ message: 'শুধুমাত্র টিম লিডার বা প্রধান সমন্বয়কারী অনুমোদন করতে পারেন।' });
     }
 
@@ -269,11 +263,10 @@ export const approveCollection = async (req, res) => {
         ]
       },
       { $set: updateFields },
-      { new: true, session }
+      { new: true }
     );
 
     if (!updated) {
-      await session.abortTransaction();
       // Check if it's because donor is editing
       const check = await Collection.findById(id);
       if (check && check.isBeingEdited && check.editingStartedAt >= fiveMinutesAgo) {
@@ -283,37 +276,36 @@ export const approveCollection = async (req, res) => {
     }
 
     // Recompute grandTotal server-side (the pre-save hook doesn't fire on findOneAndUpdate)
-    const dens = updated.denominations;
-    dens.tk5.total = (dens.tk5.count || 0) * 5;
-    dens.tk10.total = (dens.tk10.count || 0) * 10;
-    dens.tk20.total = (dens.tk20.count || 0) * 20;
-    dens.tk50.total = (dens.tk50.count || 0) * 50;
-    dens.tk100.total = (dens.tk100.count || 0) * 100;
-    dens.tk500.total = (dens.tk500.count || 0) * 500;
-    dens.tk1000.total = (dens.tk1000.count || 0) * 1000;
+    const dens = updated.denominations || {};
+    const multipliers = { tk5: 5, tk10: 10, tk20: 20, tk50: 50, tk100: 100, tk500: 500, tk1000: 1000 };
+    
+    // Coin handling
+    if (!dens.coin) dens.coin = { count: 0, total: 0 };
     if (!dens.coin.total || dens.coin.total === 0) {
       dens.coin.total = (dens.coin.count || 0) * 1;
     }
-    const grandTotal =
-      (dens.coin.total || 0) + (dens.tk5.total || 0) + (dens.tk10.total || 0) +
-      (dens.tk20.total || 0) + (dens.tk50.total || 0) + (dens.tk100.total || 0) +
-      (dens.tk500.total || 0) + (dens.tk1000.total || 0) +
-      (updated.tornNoteAmount || 0) + (updated.invalidNoteAmount || 0);
+
+    let grandTotal = (dens.coin.total || 0);
+
+    // Note denominations
+    for (const [key, mult] of Object.entries(multipliers)) {
+      if (!dens[key]) dens[key] = { count: 0, total: 0 };
+      dens[key].total = (dens[key].count || 0) * mult;
+      grandTotal += dens[key].total;
+    }
+
+    grandTotal += (updated.tornNoteAmount || 0) + (updated.invalidNoteAmount || 0);
 
     await Collection.updateOne(
       { _id: id },
-      { $set: { denominations: dens, grandTotal } },
-      { session }
+      { $set: { denominations: dens, grandTotal } }
     );
 
     // Update the linked Bank: status → collected, lastCollectionDate → now
     await Bank.findOneAndUpdate(
       { _id: updated.bankId },
-      { $set: { status: 'collected', lastCollectionDate: new Date() } },
-      { session }
+      { $set: { status: 'collected', lastCollectionDate: new Date() } }
     );
-
-    await session.commitTransaction();
 
     const populated = await Collection.findById(id)
       .populate('submittedBy', 'name email phone')
@@ -334,10 +326,7 @@ export const approveCollection = async (req, res) => {
 
     res.json(populated);
   } catch (error) {
-    await session.abortTransaction();
     res.status(500).json({ message: 'অনুমোদন করতে সমস্যা হয়েছে।', error: error.message });
-  } finally {
-    session.endSession();
   }
 };
 

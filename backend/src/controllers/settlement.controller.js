@@ -169,28 +169,29 @@ export const bulkSettleMR = async (req, res) => {
     const existingMRMap = new Map();
     existingInDB.forEach(doc => existingMRMap.set(doc.mrNumber, doc._id.toString()));
 
-    const results = [];
-
     for (const item of settlements) {
       const trimmedMR = (item.mrNumber || '').trim();
-
-      // Check if it already failed batch check
-      const batchErr = batchErrors.find(e => e.collectionId === item.collectionId);
-      if (batchErr) {
-        results.push(batchErr);
-        continue;
-      }
-
-      // Check if MR exists in DB for a different collection
       if (existingMRMap.has(trimmedMR) && existingMRMap.get(trimmedMR) !== item.collectionId) {
-        results.push({
+        batchErrors.push({
           collectionId: item.collectionId,
           mrNumber: trimmedMR,
           success: false,
           message: `MR নম্বর '${trimmedMR}' ডাটাবেসে আগেই সংরক্ষিত আছে।`,
         });
-        continue;
       }
+    }
+
+    if (batchErrors.length > 0) {
+      return res.status(400).json({
+        message: 'নিষ্পত্তি ব্যাচে ত্রুটি রয়েছে।',
+        results: batchErrors,
+      });
+    }
+
+    const results = [];
+
+    for (const item of settlements) {
+      const trimmedMR = (item.mrNumber || '').trim();
 
       try {
         const collection = await Collection.findById(item.collectionId).populate('bankId');

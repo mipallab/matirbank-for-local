@@ -61,7 +61,8 @@ export const register = async (req, res) => {
 };
 
 export const login = async (req, res) => {
-  const { identifier, password, fcmToken } = req.body; // identifier can be email or phone
+  const identifier = req.body.identifier || req.body.email || req.body.phone;
+  const { password, fcmToken } = req.body;
 
   try {
     if (!identifier || !password) {

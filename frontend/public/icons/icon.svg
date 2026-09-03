@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#e17024" />
+      <stop offset="100%" stop-color="#9a3412" />
+    </linearGradient>
+    <linearGradient id="goldGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#fef08a" />
+      <stop offset="50%" stop-color="#f59e0b" />
+      <stop offset="100%" stop-color="#d97706" />
+    </linearGradient>
+    <filter id="shadow" x="-10%" y="-10%" width="120%" height="120%">
+      <feDropShadow dx="0" dy="8" stdDeviation="12" flood-color="#000000" flood-opacity="0.25" />
+    </filter>
+  </defs>
+  
+  <!-- Rounded Base Container -->
+  <rect width="512" height="512" rx="120" fill="url(#bgGrad)" />
+  
+  <!-- Outer Gold Coin Ring -->
+  <circle cx="256" cy="256" r="170" fill="none" stroke="url(#goldGrad)" stroke-width="24" filter="url(#shadow)" />
+  <circle cx="256" cy="256" r="145" fill="none" stroke="#ffffff" stroke-opacity="0.3" stroke-width="4" stroke-dasharray="12 12" />
+  
+  <!-- Matir Bank Clay Pot / Piggy Emblem -->
+  <g filter="url(#shadow)">
+    <!-- Pot Top Rim / Coin Slot -->
+    <rect x="206" y="140" width="100" height="20" rx="10" fill="#ffffff" />
+    <rect x="236" y="125" width="40" height="12" rx="6" fill="#f59e0b" />
+    
+    <!-- Pot Body -->
+    <path d="M 170 200 C 140 260, 160 350, 256 360 C 352 350, 372 260, 342 200 C 322 170, 190 170, 170 200 Z" fill="#ffffff" />
+    
+    <!-- Center Coin Symbol (টাকা ৳ / Gold Circle) -->
+    <circle cx="256" cy="265" r="42" fill="url(#goldGrad)" />
+    <!-- Taka Symbol Path -->
+    <text x="256" y="282" font-family="system-ui, -apple-system, sans-serif" font-size="44" font-weight="900" fill="#78350f" text-anchor="middle">৳</text>
+  </g>
+</svg>

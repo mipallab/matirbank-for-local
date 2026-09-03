@@ -179,22 +179,26 @@ export const getHeadDashboard = async (req, res) => {
     const totalDonors = await User.countDocuments({ role: 'donor' });
     const totalLeaders = await User.countDocuments({ role: 'team_leader' });
 
-    // 2. Financial collections aggregation
+    // 2. Financial collections aggregation - Only count settled collections for Total Collected
     const allCollections = await Collection.find({})
       .populate('bankId', 'bankCode ownerName managedByTeamLeader')
       .populate('submittedBy', 'name')
       .sort({ collectionDate: -1 });
 
-    const totalCollectedAllTime = allCollections.reduce((acc, curr) => acc + curr.grandTotal, 0);
+    const settledCollections = allCollections.filter((c) => c.status === 'settled_with_admin');
+    const totalCollectedAllTime = settledCollections.reduce((acc, curr) => acc + curr.grandTotal, 0);
 
-    // 3. Pending settlement count & outstanding ledger
+    // 3. Pending settlement count & outstanding ledger + TL custody ledger
     const pendingSettlement = await Collection.find({
       status: 'pending_admin_settlement',
     });
     const pendingSettlementCount = pendingSettlement.length;
     const outstandingLedger = pendingSettlement.reduce((acc, col) => acc + col.grandTotal, 0);
 
-    // 4. Breakdown by Team Leader
+    const tlCustodyCollections = await Collection.find({ status: 'approved_by_tl' });
+    const tlCustodyLedger = tlCustodyCollections.reduce((acc, col) => acc + col.grandTotal, 0);
+
+    // 4. Breakdown by Team Leader (based on settled collections)
     const teamLeaderBreakdown = {};
     const monthlyBreakdown = {};
 
@@ -204,7 +208,7 @@ export const getHeadDashboard = async (req, res) => {
       tlMap[tl._id.toString()] = tl.name;
     });
 
-    allCollections.forEach((col) => {
+    settledCollections.forEach((col) => {
       if (col.bankId && col.bankId.managedByTeamLeader) {
         const tlId = col.bankId.managedByTeamLeader.toString();
         const tlName = tlMap[tlId] || 'Unassigned / Head';
@@ -231,11 +235,8 @@ export const getHeadDashboard = async (req, res) => {
       }));
 
     // 5. 4-Month Cycle Reporting (Part F)
-    // Using calendar-based 4-month buckets (Jan–Apr, May–Aug, Sep–Dec) as approximation.
-    // Each bank's individual assignedDate cycle is complex to aggregate; calendar buckets
-    // provide a cleaner, performant aggregation while still giving useful cycle-level insight.
     const cycleBreakdown = {};
-    allCollections.forEach((col) => {
+    settledCollections.forEach((col) => {
       if (col.collectionDate) {
         const d = new Date(col.collectionDate);
         const year = d.getFullYear();
@@ -274,6 +275,7 @@ export const getHeadDashboard = async (req, res) => {
         totalCollectedAllTime,
         pendingSettlementCount,
         outstandingLedger,
+        tlCustodyLedger,
       },
       teamBreakdown: teamBreakdownArray,
       monthlyBreakdown: monthlyBreakdownArray,

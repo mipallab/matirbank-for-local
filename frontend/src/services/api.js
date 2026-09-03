@@ -1,4 +1,4 @@
-const API_BASE = 'http://localhost:5000/api';
+const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
 
 // In-memory access token storage
 let accessToken = localStorage.getItem('accessToken') || null;
@@ -37,7 +37,13 @@ const request = async (url, options = {}) => {
     delete headers['Content-Type'];
   }
 
-  let response = await fetch(`${API_BASE}${url}`, fetchOptions);
+  let response;
+  try {
+    response = await fetch(`${API_BASE}${url}`, fetchOptions);
+  } catch (error) {
+    console.error('Fetch network error:', error);
+    throw new Error('Unable to connect to backend server. Please make sure the server is running on port 5000.');
+  }
 
   if (response.status === 401) {
     const data = await response.clone().json().catch(() => ({}));
@@ -49,7 +55,11 @@ const request = async (url, options = {}) => {
       if (success) {
         // Retry original request with new access token
         headers['Authorization'] = `Bearer ${getAccessToken()}`;
-        response = await fetch(`${API_BASE}${url}`, fetchOptions);
+        try {
+          response = await fetch(`${API_BASE}${url}`, fetchOptions);
+        } catch (error) {
+          throw new Error('Unable to connect to backend server. Please make sure the server is running on port 5000.');
+        }
       } else {
         // Refresh failed, logout
         logoutUser();
@@ -185,14 +195,28 @@ export const settlementAPI = {
 };
 
 export const aiAPI = {
-  extractDonorDoc: (formData) => request('/ai/extract-donor-doc', {
-    method: 'POST',
-    body: formData,
-  }),
-  extractReceipt: (formData) => request('/ai/extract-receipt', {
-    method: 'POST',
-    body: formData,
-  }),
+  extractDonorDoc: (fileOrFormData) => {
+    let body = fileOrFormData;
+    if (fileOrFormData instanceof File || fileOrFormData instanceof Blob) {
+      body = new FormData();
+      body.append('document', fileOrFormData);
+    }
+    return request('/ai/extract-donor-doc', {
+      method: 'POST',
+      body,
+    });
+  },
+  extractReceipt: (fileOrFormData) => {
+    let body = fileOrFormData;
+    if (fileOrFormData instanceof File || fileOrFormData instanceof Blob) {
+      body = new FormData();
+      body.append('receipt', fileOrFormData);
+    }
+    return request('/ai/extract-receipt', {
+      method: 'POST',
+      body,
+    });
+  },
   chat: (message, conversationHistory, lang = 'bn') => request('/ai/chat', {
     method: 'POST',
     body: JSON.stringify({ message, conversationHistory, lang }),

@@ -45,9 +45,6 @@ export const submitHandoverRequest = async (req, res) => {
     return res.status(400).json({ message: 'কমপক্ষে একটি সংগ্রহ নির্বাচন করুন।' });
   }
 
-  const session = await mongoose.startSession();
-  session.startTransaction();
-
   try {
     // Verify all collections belong to banks managed by this TL and are in approved_by_tl status
     const managedBanks = await Bank.find({ managedByTeamLeader: req.user._id }).select('_id');
@@ -56,10 +53,9 @@ export const submitHandoverRequest = async (req, res) => {
     const collections = await Collection.find({
       _id: { $in: collectionIds },
       status: 'approved_by_tl',
-    }).session(session);
+    });
 
     if (collections.length !== collectionIds.length) {
-      await session.abortTransaction();
       return res.status(400).json({
         message: `${collectionIds.length}টির মধ্যে ${collections.length}টি পাওয়া গেছে। কিছু ইতিমধ্যে হস্তান্তরিত হয়ে থাকতে পারে।`,
       });
@@ -68,7 +64,6 @@ export const submitHandoverRequest = async (req, res) => {
     // Check all belong to TL's managed banks
     for (const col of collections) {
       if (!managedBankIds.has(col.bankId.toString())) {
-        await session.abortTransaction();
         return res.status(403).json({ message: 'কিছু সংগ্রহ আপনার পরিচালিত ব্যাংকের অন্তর্গত নয়।' });
       }
     }
@@ -85,11 +80,8 @@ export const submitHandoverRequest = async (req, res) => {
           status: 'pending_admin_settlement',
           handoverRequestedAt: now,
         },
-      },
-      { session }
+      }
     );
-
-    await session.commitTransaction();
 
     const batchTotal = collections.reduce((sum, c) => sum + c.grandTotal, 0);
     emitToRoom('admin', 'collection:handover_requested', {
@@ -105,10 +97,7 @@ export const submitHandoverRequest = async (req, res) => {
       handoverRequestedAt: now,
     });
   } catch (error) {
-    await session.abortTransaction();
     res.status(500).json({ message: 'হস্তান্তর জমা দিতে সমস্যা।', error: error.message });
-  } finally {
-    session.endSession();
   }
 };
 
@@ -175,9 +164,6 @@ export const acceptHandoverBatch = async (req, res) => {
     return res.status(400).json({ message: 'কমপক্ষে একটি সংগ্রহ নির্বাচন করুন।' });
   }
 
-  const session = await mongoose.startSession();
-  session.startTransaction();
-
   try {
     // Verify all collections are pending_admin_settlement, from the specified TL, and NOT already accepted
     const managedBanks = await Bank.find({ managedByTeamLeader: teamLeaderId }).select('_id');
@@ -199,13 +185,12 @@ export const acceptHandoverBatch = async (req, res) => {
             handoverAcceptedAt: now,
           },
         },
-        { new: true, session }
+        { new: true }
       );
 
       if (updated) {
         // Verify it belongs to the specified TL's bank
         if (!managedBankIds.has(updated.bankId.toString())) {
-          await session.abortTransaction();
           return res.status(403).json({ message: 'কিছু সংগ্রহ নির্দিষ্ট টিম লিডারের ব্যাংকের অন্তর্গত নয়।' });
         }
         acceptedCount++;
@@ -213,11 +198,8 @@ export const acceptHandoverBatch = async (req, res) => {
     }
 
     if (acceptedCount === 0) {
-      await session.abortTransaction();
       return res.status(409).json({ message: 'কোনো নতুন অনুরোধ গ্রহণ করা সম্ভব হয়নি। ইতিমধ্যে গ্রহণ করা হয়ে থাকতে পারে।' });
     }
-
-    await session.commitTransaction();
 
     emitToRoom([`teamleader:${teamLeaderId}`, 'admin'], 'collection:handover_accepted', {
       collectionIds,
@@ -230,9 +212,6 @@ export const acceptHandoverBatch = async (req, res) => {
       handoverAcceptedAt: now,
     });
   } catch (error) {
-    await session.abortTransaction();
     res.status(500).json({ message: 'হস্তান্তর গ্রহণ করতে সমস্যা।', error: error.message });
-  } finally {
-    session.endSession();
   }
 };

@@ -1,13 +1,16 @@
 import React, { useState, useRef, useEffect } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.jsx';
 import { aiAPI } from '../services/api.js';
 import { useTranslation } from 'react-i18next';
-import { Bot, MessageSquare, X, Send, Download, Loader2, Sparkles, Table as TableIcon } from 'lucide-react';
+import { Bot, MessageSquare, X, Send, Download, Loader2, Sparkles, Table as TableIcon, Maximize2 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 
 export default function AdminAIChat() {
   const { user } = useAuth();
   const { t, i18n } = useTranslation();
+  const location = useLocation();
+  const navigate = useNavigate();
   const [isOpen, setIsOpen] = useState(false);
   const [messages, setMessages] = useState([
     {
@@ -43,8 +46,8 @@ export default function AdminAIChat() {
     }
   }, [messages, isOpen]);
 
-  // Render chat panel only for team_leader_head
-  if (!user || user.role !== 'team_leader_head') {
+  // Hide floating widget if not head admin or already on dedicated full page
+  if (!user || user.role !== 'team_leader_head' || location.pathname.includes('/ai-chat') || location.pathname.includes('/ai-assistant')) {
     return null;
   }
 
@@ -126,12 +129,24 @@ export default function AdminAIChat() {
                   <p className="text-[10px] text-clay-100">{t('aiChat.queryDb')}</p>
                 </div>
               </div>
-              <button
-                onClick={() => setIsOpen(false)}
-                className="p-1.5 hover:bg-white/20 rounded-full transition"
-              >
-                <X className="w-5 h-5 text-white" />
-              </button>
+              <div className="flex items-center gap-1">
+                <button
+                  onClick={() => {
+                    setIsOpen(false);
+                    navigate('/admin/ai-chat');
+                  }}
+                  className="p-1.5 hover:bg-white/20 rounded-full transition text-white"
+                  title="Open Full Page / পূর্ণ স্ক্রিনে খুলুন"
+                >
+                  <Maximize2 className="w-4 h-4" />
+                </button>
+                <button
+                  onClick={() => setIsOpen(false)}
+                  className="p-1.5 hover:bg-white/20 rounded-full transition"
+                >
+                  <X className="w-5 h-5 text-white" />
+                </button>
+              </div>
             </div>
 
             {/* Messages Scroll View */}

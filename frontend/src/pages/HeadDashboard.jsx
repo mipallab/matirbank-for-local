@@ -4,7 +4,7 @@ import { dashboardAPI, userAPI, bankAPI, handoverAPI } from '../services/api.js'
 import { useSocket } from '../context/SocketContext.jsx';
 import { useTranslation } from 'react-i18next';
 import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, PieChart, Pie, Cell, AreaChart, Area } from 'recharts';
-import { PiggyBank, Users, ShieldAlert, Award, TrendingUp, UserPlus, ListOrdered, Edit, Phone, Inbox, Check, Landmark, Calendar, BarChart3 } from 'lucide-react';
+import { PiggyBank, Users, ShieldAlert, Award, TrendingUp, UserPlus, ListOrdered, Edit, Phone, Inbox, Check, Landmark, Calendar, BarChart3, Sparkles } from 'lucide-react';
 
 const COLORS = ['#e17024', '#0f172a', '#0d9488', '#4f46e5', '#ca8a04', '#db2777'];
 
@@ -165,6 +165,13 @@ export default function HeadDashboard() {
         </div>
 
         <div className="flex flex-wrap gap-3 z-10">
+          <Link
+            to="/admin/ai-chat"
+            className="px-5 py-3 bg-gradient-to-r from-amber-500 to-clay-500 hover:from-amber-600 hover:to-clay-600 text-white font-bold rounded-2xl text-sm shadow-md transition flex items-center gap-1.5"
+          >
+            <Sparkles className="w-4.5 h-4.5" />
+            <span>{i18n.language === 'bn' ? 'AI সহকারী' : 'AI Assistant'}</span>
+          </Link>
           <Link
             to="/settlement/admin"
             className="px-5 py-3 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-2xl text-sm shadow-md transition flex items-center gap-1.5"

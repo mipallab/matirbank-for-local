@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import { io } from 'socket.io-client';
 import { useAuth } from './AuthContext.jsx';
+import { getAccessToken } from '../services/api.js';
 
 const SocketContext = createContext(null);
 
@@ -10,7 +11,7 @@ export const SocketProvider = ({ children }) => {
   const [connectionStatus, setConnectionStatus] = useState('disconnected'); // 'connected' | 'connecting' | 'disconnected'
 
   useEffect(() => {
-    const token = localStorage.getItem('token');
+    const token = getAccessToken() || localStorage.getItem('accessToken');
 
     if (!user || !token) {
       if (socket) {

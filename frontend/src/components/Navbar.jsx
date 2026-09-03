@@ -4,10 +4,12 @@ import { useAuth } from '../context/AuthContext.jsx';
 import { useSocket } from '../context/SocketContext.jsx';
 import { useTheme } from '../context/ThemeContext.jsx';
 import { useTranslation } from 'react-i18next';
-import { Coins, LogOut, User as UserIcon, Shield, Sun, Moon, Monitor, Globe } from 'lucide-react';
+import { usePWA } from '../context/PWAContext.jsx';
+import { Coins, LogOut, User as UserIcon, Shield, Sun, Moon, Monitor, Globe, Sparkles, Download } from 'lucide-react';
 
 export default function Navbar() {
   const { user, logout } = useAuth();
+  const { isInstallable, isInstalled, promptInstall } = usePWA();
   const { connectionStatus } = useSocket();
   const { themeMode, setThemeMode, resolvedTheme } = useTheme();
   const { t, i18n } = useTranslation();
@@ -153,6 +155,18 @@ export default function Navbar() {
               </Link>
             )}
 
+            {/* AI Assistant Link */}
+            {user.role === 'team_leader_head' && (
+              <Link
+                to="/admin/ai-chat"
+                className="px-2.5 sm:px-3 py-1.5 text-xs font-bold text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/50 hover:bg-amber-100 dark:hover:bg-amber-900/60 rounded-xl border border-amber-200 dark:border-amber-800 flex items-center gap-1.5 transition shadow-xs"
+                title={i18n.language === 'bn' ? 'স্মার্ট AI সহকারী' : 'Smart AI Assistant'}
+              >
+                <Sparkles className="w-3.5 h-3.5 text-amber-500 animate-pulse" />
+                <span className="hidden sm:inline">{i18n.language === 'bn' ? 'AI সহকারী' : 'AI Assistant'}</span>
+              </Link>
+            )}
+
             {/* Admin Users Link */}
             {user.role === 'team_leader_head' && (
               <Link
@@ -162,6 +176,18 @@ export default function Navbar() {
               >
                 <UserIcon className="w-5 h-5" />
               </Link>
+            )}
+
+            {/* PWA Install Button (if installable and not already installed) */}
+            {isInstallable && !isInstalled && (
+              <button
+                onClick={promptInstall}
+                className="px-2.5 sm:px-3 py-1.5 text-xs font-bold text-clay-700 dark:text-clay-300 bg-clay-50 dark:bg-clay-950/60 hover:bg-clay-100 dark:hover:bg-clay-900/60 rounded-xl border border-clay-200 dark:border-clay-800 flex items-center gap-1.5 transition shadow-xs"
+                title={i18n.language === 'bn' ? 'অ্যাপ ডিভাইসে ইন্সটল করুন' : 'Install App to Device'}
+              >
+                <Download className="w-3.5 h-3.5 text-clay-600 dark:text-clay-400" />
+                <span className="hidden lg:inline">{i18n.language === 'bn' ? 'অ্যাপ ইন্সটল' : 'Install App'}</span>
+              </button>
             )}
 
             {/* Logout Button */}

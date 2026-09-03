@@ -355,48 +355,110 @@ export default function AdminSettlement() {
           {/* AI Result View */}
           {aiResult && (
             <div className="bg-white dark:bg-slate-900 p-6 rounded-3xl border border-slate-100 dark:border-slate-800 shadow-sm space-y-6">
-              <div className="flex justify-between items-center">
-                <h3 className="font-bold text-slate-800 dark:text-slate-100 text-base flex items-center gap-2">
-                  <Sparkles className="w-5 h-5 text-amber-500" />
-                  {i18n.language === 'bn' ? 'AI বিশ্লেষণ ফলাফল:' : 'AI Scan Result:'}
-                </h3>
+              <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
+                <div className="flex items-center gap-2">
+                  <div className="p-2 rounded-xl bg-amber-50 dark:bg-amber-950/60 text-amber-600">
+                    <Sparkles className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <h3 className="font-bold text-slate-800 dark:text-slate-100 text-base">
+                      {i18n.language === 'bn' ? 'AI রসিদ বিশ্লেষণ ফলাফল:' : 'AI Receipt Scan Result:'}
+                    </h3>
+                    <p className="text-xs text-slate-400">
+                      {i18n.language === 'bn' 
+                        ? `মোট রসিদ এন্ট্রি পাওয়া গেছে: ${formatNumber(aiResult.totalExtracted || 0)} টি` 
+                        : `Total extracted entries: ${formatNumber(aiResult.totalExtracted || 0)}`}
+                    </p>
+                  </div>
+                </div>
                 
                 {aiResult.matchedCollections && aiResult.matchedCollections.length > 0 && (
                   <button
                     onClick={applyMatchedMRs}
-                    className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl text-xs shadow"
+                    className="px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl text-xs shadow-md transition flex items-center gap-1.5"
                   >
-                    {t('settlement.applyMatched')} ({formatNumber(aiResult.matchedCollections.length)})
+                    <Check className="w-4 h-4" />
+                    <span>{t('settlement.applyMatched')} ({formatNumber(aiResult.matchedCollections.length)})</span>
                   </button>
                 )}
               </div>
 
               {/* Matched Table */}
-              <div className="space-y-2">
-                <h4 className="text-xs font-bold text-emerald-700 dark:text-emerald-400 uppercase tracking-wider">
-                  {i18n.language === 'bn' ? 'সফলভাবে মিলে যাওয়া রিকোয়েস্ট:' : 'Matched Collections:'} ({formatNumber(aiResult.matchedCollections?.length || 0)})
-                </h4>
-                <div className="border border-emerald-100 dark:border-emerald-950 rounded-2xl overflow-hidden">
-                  <table className="w-full text-left border-collapse text-xs">
-                    <thead>
-                      <tr className="bg-emerald-50/50 dark:bg-emerald-950/30 text-emerald-800 dark:text-emerald-300 font-bold border-b border-emerald-100 dark:border-emerald-900">
-                        <th className="p-3">Matched Donor / Bank</th>
-                        <th className="p-3">Amount</th>
-                        <th className="p-3">Extracted MR</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-emerald-50 dark:divide-emerald-950/50">
-                      {aiResult.matchedCollections?.map((item, idx) => (
-                        <tr key={idx}>
-                          <td className="p-3 font-semibold text-slate-800 dark:text-slate-100">{item.name} ({item.phone})</td>
-                          <td className="p-3 font-bold text-clay-600 dark:text-clay-400">৳{formatNumber(item.amount)}</td>
-                          <td className="p-3 font-mono font-bold text-emerald-700 dark:text-emerald-400">{item.extractedMRNumber}</td>
+              {aiResult.matchedCollections && aiResult.matchedCollections.length > 0 ? (
+                <div className="space-y-2">
+                  <h4 className="text-xs font-bold text-emerald-700 dark:text-emerald-400 uppercase tracking-wider flex items-center gap-1.5">
+                    <Check className="w-3.5 h-3.5" />
+                    <span>{i18n.language === 'bn' ? 'সফলভাবে মিলে যাওয়া রিকোয়েস্ট:' : 'Matched Collections:'} ({formatNumber(aiResult.matchedCollections.length)})</span>
+                  </h4>
+                  <div className="border border-emerald-100 dark:border-emerald-950 rounded-2xl overflow-hidden">
+                    <table className="w-full text-left border-collapse text-xs">
+                      <thead>
+                        <tr className="bg-emerald-50/50 dark:bg-emerald-950/30 text-emerald-800 dark:text-emerald-300 font-bold border-b border-emerald-100 dark:border-emerald-900">
+                          <th className="p-3">Matched Donor / Bank</th>
+                          <th className="p-3">Amount</th>
+                          <th className="p-3">Extracted MR</th>
+                          <th className="p-3">Confidence</th>
                         </tr>
-                      ))}
-                    </tbody>
-                  </table>
+                      </thead>
+                      <tbody className="divide-y divide-emerald-50 dark:divide-emerald-950/50">
+                        {aiResult.matchedCollections.map((item, idx) => (
+                          <tr key={idx} className="hover:bg-emerald-50/20 dark:hover:bg-emerald-950/20">
+                            <td className="p-3 font-semibold text-slate-800 dark:text-slate-100">
+                              {item.name || item.donorName} ({item.phone || item.bankCode || 'N/A'})
+                            </td>
+                            <td className="p-3 font-bold text-clay-600 dark:text-clay-400">৳{formatNumber(item.amount)}</td>
+                            <td className="p-3 font-mono font-bold text-emerald-700 dark:text-emerald-400">
+                              {item.extractedMRNumber || item.mrNumber || '-'}
+                            </td>
+                            <td className="p-3">
+                              <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300">
+                                {item.matchConfidence || 'high'}
+                              </span>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
                 </div>
-              </div>
+              ) : (
+                <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/40 text-xs text-slate-500 text-center">
+                  {i18n.language === 'bn' 
+                    ? 'ডাটাবেসে কোনো পেন্ডিং রিকোয়েস্টের সাথে স্বয়ংক্রিয় ম্যাচিং পাওয়া যায়নি।' 
+                    : 'No direct matches found with current pending settlement records.'}
+                </div>
+              )}
+
+              {/* Unmatched Entries if any */}
+              {aiResult.unmatched && aiResult.unmatched.length > 0 && (
+                <div className="space-y-2">
+                  <h4 className="text-xs font-bold text-amber-700 dark:text-amber-400 uppercase tracking-wider">
+                    {i18n.language === 'bn' ? 'অন্যান্য রসিদ এন্ট্রি (ম্যাচ করেনি):' : 'Unmatched Receipt Entries:'} ({formatNumber(aiResult.unmatched.length)})
+                  </h4>
+                  <div className="border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden">
+                    <table className="w-full text-left border-collapse text-xs">
+                      <thead>
+                        <tr className="bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-400 font-bold border-b border-slate-200 dark:border-slate-700">
+                          <th className="p-2.5">Name</th>
+                          <th className="p-2.5">Phone / Code</th>
+                          <th className="p-2.5">Amount</th>
+                          <th className="p-2.5">MR Number</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                        {aiResult.unmatched.map((item, idx) => (
+                          <tr key={idx}>
+                            <td className="p-2.5 text-slate-700 dark:text-slate-300">{item.name || item.extractedName || '-'}</td>
+                            <td className="p-2.5 text-slate-500">{item.extractedPhone || item.extractedBankCode || '-'}</td>
+                            <td className="p-2.5 font-semibold text-slate-700 dark:text-slate-300">৳{formatNumber(item.extractedAmount || item.amount || 0)}</td>
+                            <td className="p-2.5 font-mono text-slate-600 dark:text-slate-400">{item.extractedMRNumber || item.mrNumber || '-'}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              )}
             </div>
           )}
         </div>

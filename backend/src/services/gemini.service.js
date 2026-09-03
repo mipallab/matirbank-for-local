@@ -26,7 +26,7 @@ export const extractDonorInfo = async (filePath, mimeType) => {
   try {
     const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
     const model = genAI.getGenerativeModel({
-      model: 'gemini-2.5-flash',
+      model: process.env.GEMINI_MODEL || 'gemini-3.7-flash',
       generationConfig: {
         responseMimeType: 'application/json',
       },
@@ -71,7 +71,7 @@ export const extractReceiptData = async (filePath, mimeType) => {
   try {
     const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
     const model = genAI.getGenerativeModel({
-      model: 'gemini-2.5-flash',
+      model: process.env.GEMINI_MODEL || 'gemini-3.7-flash',
       generationConfig: {
         responseMimeType: 'application/json',
       },

@@ -281,9 +281,9 @@ export default function DonorDashboard() {
                                   <AlertCircle className="w-4 h-4 shrink-0" />
                                   <span>{t('donor.deadlineExpired')}</span>
                                 </div>
-                                {col.bankId?.managedByTeamLeader?.phone && (
+                                {(col.teamLeaderPhone || col.bankId?.managedByTeamLeader?.phone) && (
                                   <a
-                                    href={`tel:${col.bankId.managedByTeamLeader.phone}`}
+                                    href={`tel:${col.teamLeaderPhone || col.bankId?.managedByTeamLeader?.phone}`}
                                     className="px-3 py-1.5 bg-white text-rose-700 font-extrabold rounded-lg text-xs hover:bg-rose-50 transition flex items-center gap-1 shadow"
                                   >
                                     <Phone className="w-3.5 h-3.5" /> {t('donor.callTL')}

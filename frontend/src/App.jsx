@@ -18,7 +18,10 @@ import NewBank from './pages/NewBank.jsx';
 import UserManagement from './pages/UserManagement.jsx';
 import AdminSettlement from './pages/AdminSettlement.jsx';
 import TeamLeaderSettlement from './pages/TeamLeaderSettlement.jsx';
+import AdminAIChatPage from './pages/AdminAIChatPage.jsx';
 import AdminAIChat from './components/AdminAIChat.jsx';
+import { PWAProvider } from './context/PWAContext.jsx';
+import PWAInstallBanner from './components/PWAInstallBanner.jsx';
 
 // Loading spinner component
 const LoadingScreen = () => (
@@ -69,126 +72,175 @@ const RootRedirect = () => {
   return <Navigate to={routes[user.role] || '/login'} replace />;
 };
 
+// Settlement redirect based on role
+const SettlementRedirect = () => {
+  const { user, loading } = useAuth();
+  if (loading) return <LoadingScreen />;
+  if (!user) return <Navigate to="/login" replace />;
+  if (user.role === 'team_leader_head') return <Navigate to="/settlement/admin" replace />;
+  if (user.role === 'team_leader') return <Navigate to="/settlement/team-leader" replace />;
+  return <Navigate to="/dashboard/donor" replace />;
+};
+
 export default function App() {
   return (
     <ThemeProvider>
-      <BrowserRouter>
-        <AuthProvider>
-          <SocketProvider>
-            <Routes>
-              {/* Public routes */}
-              <Route path="/login" element={<Login />} />
-              <Route path="/register" element={<Register />} />
+      <PWAProvider>
+        <BrowserRouter>
+          <AuthProvider>
+            <SocketProvider>
+              <Routes>
+                {/* Public / Auth */}
+                <Route path="/login" element={<Login />} />
+                <Route path="/register" element={<Register />} />
 
-              {/* Protected routes */}
-              <Route path="/" element={<RootRedirect />} />
-              
-              <Route
-                path="/dashboard/donor"
-                element={
-                  <ProtectedRoute>
-                    <RoleRoute allowedRoles={['donor', 'team_leader', 'team_leader_head']}>
-                      <DonorDashboard />
-                    </RoleRoute>
-                  </ProtectedRoute>
-                }
-              />
-              
-              <Route
-                path="/dashboard/leader"
-                element={
-                  <ProtectedRoute>
-                    <RoleRoute allowedRoles={['team_leader', 'team_leader_head']}>
-                      <LeaderDashboard />
-                    </RoleRoute>
-                  </ProtectedRoute>
-                }
-              />
-              
-              <Route
-                path="/dashboard/head"
-                element={
-                  <ProtectedRoute>
-                    <RoleRoute allowedRoles={['team_leader_head']}>
-                      <HeadDashboard />
-                    </RoleRoute>
-                  </ProtectedRoute>
-                }
-              />
+                {/* Role-based entry redirect */}
+                <Route
+                  path="/"
+                  element={
+                    <ProtectedRoute>
+                      <RootRedirect />
+                    </ProtectedRoute>
+                  }
+                />
 
-              <Route
-                path="/banks/new"
-                element={
-                  <ProtectedRoute>
-                    <RoleRoute allowedRoles={['donor', 'team_leader', 'team_leader_head']}>
-                      <NewBank />
-                    </RoleRoute>
-                  </ProtectedRoute>
-                }
-              />
+                {/* Donor Route */}
+                <Route
+                  path="/dashboard/donor"
+                  element={
+                    <ProtectedRoute>
+                      <RoleRoute allowedRoles={['donor', 'team_leader', 'team_leader_head']}>
+                        <DonorDashboard />
+                      </RoleRoute>
+                    </ProtectedRoute>
+                  }
+                />
 
-              <Route
-                path="/banks/:id"
-                element={
-                  <ProtectedRoute>
-                    <BankDetails />
-                  </ProtectedRoute>
-                }
-              />
+                {/* Team Leader Routes */}
+                <Route
+                  path="/dashboard/team-leader"
+                  element={
+                    <ProtectedRoute>
+                      <RoleRoute allowedRoles={['team_leader', 'team_leader_head']}>
+                        <LeaderDashboard />
+                      </RoleRoute>
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/banks/new"
+                  element={
+                    <ProtectedRoute>
+                      <RoleRoute allowedRoles={['team_leader', 'team_leader_head']}>
+                        <NewBank />
+                      </RoleRoute>
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/banks/:bankCode"
+                  element={
+                    <ProtectedRoute>
+                      <RoleRoute allowedRoles={['team_leader', 'team_leader_head', 'donor']}>
+                        <BankDetails />
+                      </RoleRoute>
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/collections/entry"
+                  element={
+                    <ProtectedRoute>
+                      <RoleRoute allowedRoles={['team_leader', 'team_leader_head']}>
+                        <CollectionEntry />
+                      </RoleRoute>
+                    </ProtectedRoute>
+                  }
+                />
 
-              <Route
-                path="/banks/:id/collect"
-                element={
-                  <ProtectedRoute>
-                    <RoleRoute allowedRoles={['donor', 'team_leader', 'team_leader_head']}>
-                      <CollectionEntry />
-                    </RoleRoute>
-                  </ProtectedRoute>
-                }
-              />
+                {/* Team Leader Head (Super Admin) Routes */}
+                <Route
+                  path="/dashboard/head"
+                  element={
+                    <ProtectedRoute>
+                      <RoleRoute allowedRoles={['team_leader_head']}>
+                        <HeadDashboard />
+                      </RoleRoute>
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/users"
+                  element={
+                    <ProtectedRoute>
+                      <RoleRoute allowedRoles={['team_leader_head']}>
+                        <UserManagement />
+                      </RoleRoute>
+                    </ProtectedRoute>
+                  }
+                />
 
-              <Route
-                path="/users"
-                element={
-                  <ProtectedRoute>
-                    <RoleRoute allowedRoles={['team_leader_head']}>
-                      <UserManagement />
-                    </RoleRoute>
-                  </ProtectedRoute>
-                }
-              />
+                <Route
+                  path="/settlement/admin"
+                  element={
+                    <ProtectedRoute>
+                      <RoleRoute allowedRoles={['team_leader_head']}>
+                        <AdminSettlement />
+                      </RoleRoute>
+                    </ProtectedRoute>
+                  }
+                />
+                <Route path="/admin/settlement" element={<Navigate to="/settlement/admin" replace />} />
+                <Route
+                  path="/settlement"
+                  element={
+                    <ProtectedRoute>
+                      <RoleRoute allowedRoles={['team_leader_head', 'team_leader']}>
+                        <SettlementRedirect />
+                      </RoleRoute>
+                    </ProtectedRoute>
+                  }
+                />
 
-              <Route
-                path="/settlement/admin"
-                element={
-                  <ProtectedRoute>
-                    <RoleRoute allowedRoles={['team_leader_head']}>
-                      <AdminSettlement />
-                    </RoleRoute>
-                  </ProtectedRoute>
-                }
-              />
+                <Route
+                  path="/settlement/team-leader"
+                  element={
+                    <ProtectedRoute>
+                      <RoleRoute allowedRoles={['team_leader', 'team_leader_head']}>
+                        <TeamLeaderSettlement />
+                      </RoleRoute>
+                    </ProtectedRoute>
+                  }
+                />
+                <Route path="/team-leader/settlement" element={<Navigate to="/settlement/team-leader" replace />} />
 
-              <Route
-                path="/settlement/team-leader"
-                element={
-                  <ProtectedRoute>
-                    <RoleRoute allowedRoles={['team_leader', 'team_leader_head']}>
-                      <TeamLeaderSettlement />
-                    </RoleRoute>
-                  </ProtectedRoute>
-                }
-              />
+                {/* Admin Dedicated Full-Screen AI Assistant Page (ChatGPT/Claude Style) */}
+                <Route
+                  path="/admin/ai-chat"
+                  element={
+                    <ProtectedRoute>
+                      <RoleRoute allowedRoles={['team_leader_head']}>
+                        <AdminAIChatPage />
+                      </RoleRoute>
+                    </ProtectedRoute>
+                  }
+                />
+                <Route path="/ai-chat" element={<Navigate to="/admin/ai-chat" replace />} />
+                <Route path="/admin/ai-assistant" element={<Navigate to="/admin/ai-chat" replace />} />
 
-              {/* Catch-all redirect */}
-              <Route path="*" element={<Navigate to="/" replace />} />
-            </Routes>
+                {/* Catch-all redirect */}
+                <Route path="*" element={<Navigate to="/" replace />} />
+              </Routes>
 
-            {/* Global Admin AI Chat for team_leader_head */}
-            <AdminAIChat />
-          </SocketProvider>
-        </AuthProvider>
-      </BrowserRouter>
+              {/* Global Admin AI Chat for team_leader_head */}
+              <AdminAIChat />
+
+              {/* PWA 1-Click Install Banner */}
+              <PWAInstallBanner />
+            </SocketProvider>
+          </AuthProvider>
+        </BrowserRouter>
+      </PWAProvider>
     </ThemeProvider>
   );
 }
